@@ -21,6 +21,13 @@ import { Badge } from '@/components/ui/badge'
 import { GripVertical, Users, Wand2, Plus, AlertCircle, Share2, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { addMemberToTeam, autoSortTeams, createTeam } from '@/app/actions/pbl-actions'
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@/components/ui/popover'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 
 type Student = {
     id: string
@@ -48,6 +55,8 @@ export function TeamBuilder({ projectId, classId, initialStudents, initialTeams 
     const [activeId, setActiveId] = useState<string | null>(null)
     const [isAutoSorting, setIsAutoSorting] = useState(false)
     const [isBroadcasting, setIsBroadcasting] = useState(false)
+    const [maxGroupSize, setMaxGroupSize] = useState(4)
+    const [successOpen, setSuccessOpen] = useState(false)
 
     const sensors = useSensors(
         useSensor(MouseSensor, { activationConstraint: { distance: 10 } }),
@@ -101,15 +110,23 @@ export function TeamBuilder({ projectId, classId, initialStudents, initialTeams 
 
     async function handleAutoSort() {
         setIsAutoSorting(true)
-        const result = await autoSortTeams(projectId, classId)
-        if (result.success) {
-            toast.success('Teams auto-organized by skill mix!')
-            // In a real app we'd refresh the data here via router.refresh() or updated props
-            // For now assuming parent server component refreshes the page or we redirect
-            window.location.reload()
-        } else {
-            toast.error('Auto-sort failed')
+        setSuccessOpen(false) // Close popover
+
+        try {
+            const result = await autoSortTeams(projectId, classId, maxGroupSize)
+            if (result.success) {
+                toast.success(`Teams organized! Max ${maxGroupSize} students per team.`)
+                // In a real app we'd refresh the data here via router.refresh() or updated props
+                // For now assuming parent server component refreshes the page or we redirect
+                window.location.reload()
+            } else {
+                // @ts-ignore - Dynamic return type from server action
+                toast.error('Auto-sort failed: ' + (result.error || 'Unknown error'))
+            }
+        } catch (err) {
+            toast.error('Something went wrong')
         }
+
         setIsAutoSorting(false)
     }
 
@@ -162,10 +179,42 @@ export function TeamBuilder({ projectId, classId, initialStudents, initialTeams 
                             <p className="text-gray-500">Drag students to form teams or use auto-sort.</p>
                         </div>
                         <div className="flex gap-2">
-                            <Button variant="outline" onClick={handleAutoSort} disabled={isAutoSorting} className="gap-2">
-                                {isAutoSorting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wand2 className="w-4 h-4 text-purple-600" />}
-                                Auto-Sort by Skill
-                            </Button>
+                            <Popover open={successOpen} onOpenChange={setSuccessOpen}>
+                                <PopoverTrigger asChild>
+                                    <Button variant="outline" className="gap-2">
+                                        <Wand2 className="w-4 h-4 text-purple-600" />
+                                        Auto-Sort
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-80">
+                                    <div className="grid gap-4">
+                                        <div className="space-y-2">
+                                            <h4 className="font-medium leading-none">Auto-Sort Teams</h4>
+                                            <p className="text-sm text-muted-foreground">
+                                                Automatically distribute students balanced by mastery score.
+                                            </p>
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <div className="grid grid-cols-3 items-center gap-4">
+                                                <Label htmlFor="max-size">Max Size</Label>
+                                                <Input
+                                                    id="max-size"
+                                                    type="number"
+                                                    className="col-span-2 h-8"
+                                                    value={maxGroupSize}
+                                                    onChange={(e) => setMaxGroupSize(parseInt(e.target.value) || 4)}
+                                                    min={2}
+                                                    max={10}
+                                                />
+                                            </div>
+                                        </div>
+                                        <Button onClick={handleAutoSort} disabled={isAutoSorting}>
+                                            {isAutoSorting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                                            Sort Students
+                                        </Button>
+                                    </div>
+                                </PopoverContent>
+                            </Popover>
                             <Button onClick={handleBroadcast} disabled={isBroadcasting} className="gap-2 bg-indigo-600 hover:bg-indigo-700 text-white">
                                 {isBroadcasting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Share2 className="w-4 h-4" />}
                                 Broadcast Teams

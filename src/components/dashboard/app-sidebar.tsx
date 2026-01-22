@@ -19,7 +19,8 @@ import {
     Users,
     ClipboardList,
     GraduationCap,
-    Briefcase
+    Briefcase,
+    Brain
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { signout } from '@/app/actions/auth-actions'
@@ -28,6 +29,7 @@ import { signout } from '@/app/actions/auth-actions'
 const studentNavItems = [
     { label: 'Dashboard', icon: LayoutDashboard, href: '/dashboard' },
     { label: 'My Class', icon: BookOpen, href: '/dashboard/classes' },
+    { label: 'Start Learning', icon: Brain, href: '/dashboard/adaptive-learning' },
     { label: 'Projects', icon: Briefcase, href: '/dashboard/student-projects' },
     { label: 'Assignments', icon: FileText, href: '/dashboard/assignments' },
     { label: 'Performance', icon: BarChart, href: '/dashboard/performance' },

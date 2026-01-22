@@ -2,6 +2,8 @@ import { createClient } from '@/lib/supabase/server'
 import { redirect, notFound } from 'next/navigation'
 import { getProjectDetails, getStudentTeam, getTeamTasks, getTeamMessages } from '@/app/actions/student-pbl-actions'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+
+export const dynamic = 'force-dynamic'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -162,38 +164,59 @@ export default async function StudentProjectDetailPage({ params }: PageProps) {
                                             "{project.driving_question || 'No driving question specified.'}"
                                         </p>
                                     </div>
+
+                                    <div className="mt-6">
+                                        <h3 className="text-lg font-semibold text-gray-900 mb-4">Project Roadmap & Steps</h3>
+                                        <div className="space-y-6">
+                                            {milestones.length === 0 ? (
+                                                <p className="text-gray-400 italic">No steps defined yet.</p>
+                                            ) : (
+                                                milestones.sort((a: any, b: any) => a.week_number - b.week_number).map((m: any, i: number) => (
+                                                    <div key={m.id} className="relative pl-8 border-l-2 border-indigo-100 last:border-l-0 pb-6 last:pb-0">
+                                                        <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-indigo-600 ring-4 ring-white" />
+                                                        <div className="mb-1 flex items-center gap-2">
+                                                            <span className="text-xs font-bold text-indigo-600 uppercase tracking-wider">
+                                                                Week {m.week_number}
+                                                            </span>
+                                                            <Badge variant="outline" className="text-xs">{m.type}</Badge>
+                                                        </div>
+                                                        <h4 className="text-lg font-bold text-gray-900 mb-2">{m.title}</h4>
+                                                        <p className="text-gray-600 text-sm leading-relaxed whitespace-pre-wrap">
+                                                            {m.description}
+                                                        </p>
+                                                    </div>
+                                                ))
+                                            )}
+                                        </div>
+                                    </div>
                                 </CardContent>
                             </Card>
                         </div>
 
                         <div className="space-y-6">
-                            <Card>
+                            <Card className="bg-gradient-to-br from-indigo-900 to-slate-900 text-white border-0">
                                 <CardHeader>
-                                    <CardTitle className="text-base">Milestones Timeline</CardTitle>
+                                    <CardTitle className="flex items-center gap-2">
+                                        <Target className="w-5 h-5 text-indigo-400" />
+                                        Your Goal
+                                    </CardTitle>
                                 </CardHeader>
                                 <CardContent>
-                                    {milestones.length === 0 ? (
-                                        <p className="text-gray-400 text-sm">No milestones defined yet.</p>
-                                    ) : (
-                                        <div className="space-y-4">
-                                            {milestones.sort((a: any, b: any) => a.week_number - b.week_number).map((m: any, i: number) => (
-                                                <div key={m.id} className="flex gap-3">
-                                                    <div className="flex flex-col items-center">
-                                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold ${i === 0 ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-500'}`}>
-                                                            {m.week_number}
-                                                        </div>
-                                                        {i < milestones.length - 1 && (
-                                                            <div className="w-0.5 h-8 bg-gray-200" />
-                                                        )}
-                                                    </div>
-                                                    <div className="pb-4">
-                                                        <p className="font-medium text-gray-900 text-sm">{m.title}</p>
-                                                        <p className="text-xs text-gray-500 capitalize">{m.type}</p>
-                                                    </div>
-                                                </div>
-                                            ))}
+                                    <p className="text-indigo-100 text-sm leading-relaxed">
+                                        Complete all milestones and tasks to master this project. WORK TOGETHER with your team!
+                                    </p>
+                                    <div className="mt-6 p-4 bg-white/10 rounded-xl backdrop-blur-sm">
+                                        <div className="flex justify-between text-sm mb-2">
+                                            <span className="text-indigo-200">Progress</span>
+                                            <span className="font-bold">{team?.progress || 0}%</span>
                                         </div>
-                                    )}
+                                        <div className="h-2 bg-black/20 rounded-full overflow-hidden">
+                                            <div
+                                                className="h-full bg-indigo-500 rounded-full transition-all duration-500"
+                                                style={{ width: `${team?.progress || 0}%` }}
+                                            />
+                                        </div>
+                                    </div>
                                 </CardContent>
                             </Card>
                         </div>

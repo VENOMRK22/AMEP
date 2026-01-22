@@ -392,9 +392,9 @@ BEGIN
         INSERT INTO project_milestones (project_id, week_number, title, description, type)
         VALUES 
             (v_project_id, 1, 'Phase 1: Research', 'Investigate the topic ' || (v_extra->>'t') || '. Gather necessary background info.', 'research'),
-            (v_project_id, 2, 'Phase 2: Execution', 'Perform the main activity related to ' || (v_extra->>'q') || '.', 'execution'),
-            (v_project_id, 3, 'Phase 3: Analysis', 'Analyze your findings and organize your data.', 'analysis'),
-            (v_project_id, 4, 'Phase 4: Submission', 'Compile your final report and answer the driving question.', 'submission');
+            (v_project_id, 1, 'Phase 2: Execution', 'Perform the main activity related to ' || (v_extra->>'q') || '.', 'execution'),
+            (v_project_id, 1, 'Phase 3: Analysis', 'Analyze your findings and organize your data.', 'analysis'),
+            (v_project_id, 1, 'Phase 4: Submission', 'Compile your final report and answer the driving question.', 'submission');
     END LOOP;
     
     -- 3. Repeat to reach 100+ if needed (optional logic could go here, but 70+ is a good start for "Universal")
@@ -416,9 +416,9 @@ BEGIN
         INSERT INTO project_milestones (project_id, week_number, title, description, type)
         VALUES 
             (v_project_id, 1, 'Phase 1: Deep Dive', 'Conduct advanced research on ' || (v_extra->>'t') || '.', 'research'),
-            (v_project_id, 2, 'Phase 2: Complex Execution', 'Perform the experiment with multiple variables.', 'execution'),
-            (v_project_id, 3, 'Phase 3: Statistical Analysis', 'Use advanced methods to analyze your data.', 'analysis'),
-            (v_project_id, 4, 'Phase 4: Publication', 'Create a professional report suitable for publication.', 'submission');
+            (v_project_id, 1, 'Phase 2: Complex Execution', 'Perform the experiment with multiple variables.', 'execution'),
+            (v_project_id, 2, 'Phase 3: Statistical Analysis', 'Use advanced methods to analyze your data.', 'analysis'),
+            (v_project_id, 2, 'Phase 4: Publication', 'Create a professional report suitable for publication.', 'submission');
     END LOOP;
 
 END $$;

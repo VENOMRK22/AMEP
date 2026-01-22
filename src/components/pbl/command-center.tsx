@@ -1,146 +1,157 @@
 'use client'
 
 import React, { useState } from 'react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area'
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { AlertCircle, Bell, CheckCircle, Clock, FileText, MessageSquare } from 'lucide-react'
-import { TeamStatus, nudgeStudent } from '@/app/actions/pbl-actions'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { AlertCircle, CheckCircle, Clock, ArrowRight, Activity, Users } from 'lucide-react'
+import { Progress } from '@/components/ui/progress'
+import { MonitorTeamSummary, TaskHistoryItem, getTeamTaskHistory } from '@/app/actions/monitor-actions'
 import { toast } from 'sonner'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 
-export function CommandCenter({ initialData }: { initialData: TeamStatus[] }) {
-    const [teams, setTeams] = useState(initialData)
+export function CommandCenter({ initialData }: { initialData: MonitorTeamSummary[] }) {
+    const [teams] = useState<MonitorTeamSummary[]>(initialData)
+    const [selectedTeam, setSelectedTeam] = useState<MonitorTeamSummary | null>(null)
+    const [history, setHistory] = useState<TaskHistoryItem[]>([])
+    const [loadingHistory, setLoadingHistory] = useState(false)
 
-    async function handleNudge(studentId: string, studentName: string) {
-        toast.promise(nudgeStudent(studentId), {
-            loading: 'Sending nudge...',
-            success: `Nudged ${studentName}!`,
-            error: 'Failed to send nudge'
-        })
+    async function handleTeamClick(team: MonitorTeamSummary) {
+        setSelectedTeam(team)
+        setLoadingHistory(true)
+        try {
+            const data = await getTeamTaskHistory(team.id)
+            setHistory(data)
+        } catch (error) {
+            toast.error('Failed to load history')
+            console.error(error)
+        } finally {
+            setLoadingHistory(false)
+        }
     }
-
-    const columns = ['To Do', 'In Progress', 'Review', 'Done']
 
     return (
         <div className="h-[calc(100vh-14rem)] flex flex-col gap-6">
-            <div className="grid grid-cols-4 gap-4 pb-2 border-b">
-                {columns.map(col => (
-                    <div key={col} className="font-semibold text-gray-500 uppercase text-xs tracking-wider pl-2">
-                        {col}
-                    </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {teams.map((team) => (
+                    <Card
+                        key={team.id}
+                        className="cursor-pointer hover:shadow-md transition-all hover:border-indigo-200 group"
+                        onClick={() => handleTeamClick(team)}
+                    >
+                        <CardHeader className="pb-3 flex flex-row items-center justify-between space-y-0">
+                            <div>
+                                <CardTitle className="text-lg font-bold text-gray-900 group-hover:text-indigo-600 transition-colors">
+                                    {team.name}
+                                </CardTitle>
+                                <div className="flex items-center gap-2 mt-1.5 text-xs text-gray-500">
+                                    <Clock className="w-3 h-3" />
+                                    <span>Active {team.last_activity}</span>
+                                </div>
+                            </div>
+                            {team.has_alert && (
+                                <Badge variant="destructive" className="animate-pulse">
+                                    Needs Attention
+                                </Badge>
+                            )}
+                        </CardHeader>
+                        <CardContent>
+                            <div className="space-y-4">
+                                <div>
+                                    <div className="flex justify-between text-sm mb-1.5">
+                                        <span className="text-gray-600 font-medium">Progress</span>
+                                        <span className={`font-bold ${team.progress === 100 ? 'text-green-600' : 'text-indigo-600'
+                                            }`}>{team.progress}%</span>
+                                    </div>
+                                    <Progress
+                                        value={team.progress}
+                                        className={`h-2 ${team.progress === 100 ? 'bg-green-100' : 'bg-indigo-50'}`}
+                                    // indicatorClassName handled by [&>div] in global CSS or locally if needed, standard component works
+                                    />
+                                </div>
+                                <div className="flex justify-between items-center text-sm">
+                                    <div className="flex items-center gap-2 px-2 py-1 bg-gray-50 rounded-md border text-gray-600">
+                                        <Users className="w-3.5 h-3.5" />
+                                        <span>{team.member_count} Members</span>
+                                    </div>
+
+                                    <Badge variant="outline" className={`
+                                        ${team.status === 'Done' ? 'bg-green-50 text-green-700 border-green-200' :
+                                            team.status === 'In Progress' ? 'bg-blue-50 text-blue-700 border-blue-200' :
+                                                'bg-gray-50 text-gray-700 border-gray-200'}
+                                    `}>
+                                        {team.status}
+                                    </Badge>
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
                 ))}
             </div>
 
-            <ScrollArea className="flex-1">
-                <div className="space-y-6 pb-6">
-                    {teams.map((team) => (
-                        <Card key={team.teamId} className="relative overflow-hidden border-l-4 border-l-indigo-500">
-                            <div className="absolute top-0 right-0 p-2">
-                                <Badge variant="outline" className="bg-gray-50 text-xs">
-                                    {team.lastActivity}
-                                </Badge>
+            {/* Team Detail Modal */}
+            <Dialog open={!!selectedTeam} onOpenChange={(open) => !open && setSelectedTeam(null)}>
+                <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-3 text-xl">
+                            {selectedTeam?.name}
+                            <Badge variant="secondary" className="font-normal text-sm">
+                                History Log
+                            </Badge>
+                        </DialogTitle>
+                    </DialogHeader>
+
+                    <ScrollArea className="flex-1 pr-4 -mr-4">
+                        {loadingHistory ? (
+                            <div className="py-12 flex flex-col items-center justify-center text-gray-400 gap-3">
+                                <Activity className="w-8 h-8 animate-spin" />
+                                <p>Loading activity history...</p>
                             </div>
+                        ) : history.length === 0 ? (
+                            <div className="py-12 text-center text-gray-400 bg-gray-50 rounded-lg border border-dashed">
+                                <Clock className="w-10 h-10 mx-auto mb-3 opacity-20" />
+                                <p>No activity recorded yet for this team.</p>
+                            </div>
+                        ) : (
+                            <div className="relative border-l-2 border-gray-100 ml-4 space-y-8 my-4">
+                                {history.map((item, idx) => (
+                                    <div key={item.id} className="relative pl-6 group">
+                                        <div className="absolute -left-[9px] top-1.5 w-4 h-4 rounded-full border-2 border-white bg-indigo-500 shadow-sm z-10 group-hover:scale-110 transition-transform" />
 
-                            <div className="grid grid-cols-12 gap-4 p-4 items-center">
-                                {/* Team Info Column */}
-                                <div className="col-span-12 md:col-span-2 flex flex-col gap-1 border-r pr-4">
-                                    <h3 className="font-bold text-gray-900">{team.teamName}</h3>
-                                    <p className="text-xs text-gray-500">{team.currentMilestone}</p>
-
-                                    {/* Members Avatars with Slacker Detection */}
-                                    <div className="flex -space-x-2 mt-2">
-                                        <TooltipProvider>
-                                            {team.members.map(member => (
-                                                <Tooltip key={member.id}>
-                                                    <TooltipTrigger>
-                                                        <div className={`relative ${member.isSlacking ? 'z-10' : 'z-0'}`}>
-                                                            <Avatar className={`w-8 h-8 border-2 ${member.isSlacking ? 'border-red-500 animate-pulse' : 'border-white'}`}>
-                                                                <AvatarFallback className="bg-indigo-100 text-indigo-700 text-xs">
-                                                                    {member.name.charAt(0)}
-                                                                </AvatarFallback>
-                                                            </Avatar>
-                                                            {member.isSlacking && (
-                                                                <div
-                                                                    className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-0.5 cursor-pointer hover:bg-red-600 transition-colors"
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation()
-                                                                        handleNudge(member.id, member.name)
-                                                                    }}
-                                                                >
-                                                                    <Bell className="w-2.5 h-2.5" />
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    </TooltipTrigger>
-                                                    <TooltipContent>
-                                                        <p>{member.name}</p>
-                                                        {member.isSlacking && <p className="text-xs text-red-400">Inactive for 3+ days!</p>}
-                                                    </TooltipContent>
-                                                </Tooltip>
-                                            ))}
-                                        </TooltipProvider>
-                                    </div>
-                                </div>
-
-                                {/* Kanban Columns (Swimlane) */}
-                                <div className="col-span-12 md:col-span-10 grid grid-cols-4 gap-4 h-full min-h-[80px]">
-                                    {columns.map(col => {
-                                        const isActive = team.status === col
-                                        return (
-                                            <div
-                                                key={col}
-                                                className={`
-                                                    rounded-lg border-2 border-dashed flex items-center justify-center p-2 transition-all
-                                                    ${isActive
-                                                        ? 'border-indigo-200 bg-indigo-50/50'
-                                                        : 'border-gray-100 bg-gray-50/30 opacity-50'}
-                                                `}
-                                            >
-                                                {isActive && (
-                                                    <div className="w-full bg-white rounded shadow-sm border p-3 flex flex-col gap-2">
-                                                        <div className="flex justify-between items-start">
-                                                            <span className="text-sm font-medium text-gray-900 line-clamp-2">
-                                                                {team.currentMilestone}
-                                                            </span>
-                                                            <StatusIcon status={col} />
-                                                        </div>
-                                                        {col === 'Review' && (
-                                                            <Button size="sm" variant="secondary" className="w-full text-xs h-7">
-                                                                Review Work
-                                                            </Button>
-                                                        )}
-                                                        {col === 'Done' && (
-                                                            <div className="flex gap-2 text-xs text-gray-500">
-                                                                <FileText className="w-3 h-3" />
-                                                                <span>1 File</span>
-                                                                <MessageSquare className="w-3 h-3" />
-                                                                <span>2 Comments</span>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                )}
+                                        <div className="flex flex-col gap-1">
+                                            <div className="flex items-center gap-2 text-sm text-gray-500">
+                                                <span className="font-medium text-gray-900">
+                                                    {item.changed_by_name}
+                                                </span>
+                                                <span>moved task</span>
+                                                <span className="font-medium text-gray-900 border px-1.5 rounded bg-gray-50 max-w-[200px] truncate" title={item.task_title}>
+                                                    {item.task_title}
+                                                </span>
                                             </div>
-                                        )
-                                    })}
-                                </div>
+
+                                            <div className="flex items-center gap-2 mt-1">
+                                                <Badge variant="outline" className="bg-gray-50 text-gray-500 font-normal">
+                                                    {item.old_status || 'Start'}
+                                                </Badge>
+                                                <ArrowRight className="w-3 h-3 text-gray-300" />
+                                                <Badge className="bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border-indigo-200">
+                                                    {item.new_status}
+                                                </Badge>
+                                            </div>
+
+                                            <span className="text-xs text-gray-400 mt-1" title={new Date(item.created_at).toLocaleString()}>
+                                                {item.created_at_formatted}
+                                            </span>
+                                        </div>
+                                    </div>
+                                ))}
                             </div>
-                        </Card>
-                    ))}
-                </div>
-            </ScrollArea>
+                        )}
+                    </ScrollArea>
+                </DialogContent>
+            </Dialog>
         </div>
     )
-}
-
-function StatusIcon({ status }: { status: string }) {
-    switch (status) {
-        case 'To Do': return <Clock className="w-4 h-4 text-gray-400" />
-        case 'In Progress': return <Clock className="w-4 h-4 text-blue-500" />
-        case 'Review': return <AlertCircle className="w-4 h-4 text-amber-500" />
-        case 'Done': return <CheckCircle className="w-4 h-4 text-green-500" />
-        default: return null
-    }
 }

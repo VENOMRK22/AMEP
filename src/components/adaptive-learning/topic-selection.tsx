@@ -1,0 +1,148 @@
+"use client"
+
+import { useState } from "react"
+import { SubjectCard } from "./subject-card"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Play, CheckCircle, Circle, AlertCircle } from "lucide-react"
+import { cn } from "@/lib/utils"
+import { useRouter } from "next/navigation"
+
+// Types
+type Subject = {
+    id: number
+    name: string
+    sequence: number
+}
+
+type Lesson = {
+    id: number
+    name: string
+    sequence: number
+    unit_name: string | null
+    mastery_score: number
+}
+
+interface TopicSelectionProps {
+    standard: string
+    medium: string
+    subjects: Subject[]
+    lessonsBySubject: Record<number, Lesson[]>
+}
+
+export function TopicSelection({ standard, medium, subjects, lessonsBySubject }: TopicSelectionProps) {
+    const [selectedSubjectId, setSelectedSubjectId] = useState<number | null>(subjects[0]?.id || null)
+    const router = useRouter()
+
+    const selectedSubject = subjects.find(s => s.id === selectedSubjectId)
+    const currentLessons = selectedSubjectId ? (lessonsBySubject[selectedSubjectId] || []) : []
+
+    // Group lessons by unit if applicable, otherwise just list
+    // For simplicity, flat list for now, or grouped by unit if unit_name exists
+
+    const startPractice = (lessonId: number) => {
+        // In Part 2, this will trigger the server action. 
+        // For now, it's a placeholder.
+        console.log("Starting practice for lesson:", lessonId)
+        alert(`Starting practice for Lesson ID: ${lessonId}`)
+    }
+
+    const getMasteryColor = (score: number) => {
+        if (score >= 80) return "text-yellow-500" // Gold
+        if (score > 0) return "text-orange-500" // In Progress
+        return "text-gray-300" // Not Started
+    }
+
+    const getMasteryBadge = (score: number) => {
+        if (score >= 80) return <Badge className="bg-yellow-100 text-yellow-700 hover:bg-yellow-100 border-yellow-200">Mastered</Badge>
+        if (score > 0) return <Badge className="bg-orange-100 text-orange-700 hover:bg-orange-100 border-orange-200">In Progress</Badge>
+        return <Badge variant="outline" className="text-gray-500">Not Started</Badge>
+    }
+
+    return (
+        <div className="space-y-8">
+            {/* Header */}
+            <div>
+                <h2 className="text-2xl font-bold tracking-tight">My Learning Path</h2>
+                <p className="text-muted-foreground">
+                    {standard} Grade • {medium.charAt(0).toUpperCase() + medium.slice(1)} Medium
+                </p>
+            </div>
+
+            {/* Subject Selection */}
+            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                {subjects.map(subject => (
+                    <SubjectCard
+                        key={subject.id}
+                        id={subject.id}
+                        name={subject.name}
+                        isActive={selectedSubjectId === subject.id}
+                        onClick={() => setSelectedSubjectId(subject.id)}
+                    />
+                ))}
+            </div>
+
+            {/* Chapter List */}
+            {selectedSubject && (
+                <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
+                    <div className="flex items-center justify-between">
+                        <h3 className="text-xl font-semibold text-gray-800">
+                            Chapters in {selectedSubject.name}
+                        </h3>
+                        <span className="text-sm text-gray-500">
+                            {currentLessons.length} Chapters
+                        </span>
+                    </div>
+
+                    <div className="grid gap-4">
+                        {currentLessons.map((lesson) => (
+                            <Card key={lesson.id} className="hover:shadow-md transition-shadow duration-200">
+                                <CardContent className="p-4 flex items-center justify-between">
+                                    <div className="flex items-center gap-4">
+                                        <div className={cn("mt-1", getMasteryColor(lesson.mastery_score))}>
+                                            {lesson.mastery_score >= 80 ? <CheckCircle className="w-6 h-6" /> :
+                                                lesson.mastery_score > 0 ? <AlertCircle className="w-6 h-6" /> :
+                                                    <Circle className="w-6 h-6" />}
+                                        </div>
+                                        <div>
+                                            <h4 className="font-semibold text-base text-gray-900 leading-tight">
+                                                {lesson.sequence}. {lesson.name}
+                                            </h4>
+                                            {lesson.unit_name && (
+                                                <p className="text-xs text-gray-500 mt-1">{lesson.unit_name}</p>
+                                            )}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-4">
+                                        <div className="hidden sm:block">
+                                            {getMasteryBadge(lesson.mastery_score)}
+                                        </div>
+                                        <Button
+                                            size="sm"
+                                            onClick={() => router.push(`/dashboard/adaptive-learning/practice?lessonId=${lesson.id}`)}
+                                            className={cn(
+                                                "gap-2",
+                                                lesson.mastery_score >= 80 ? "bg-green-600 hover:bg-green-700" : "bg-indigo-600 hover:bg-indigo-700"
+                                            )}
+                                        >
+                                            <Play className="w-3 h-3" />
+                                            {lesson.mastery_score > 0 ? "Continue" : "Start"}
+                                        </Button>
+                                    </div>
+                                </CardContent>
+                            </Card>
+                        ))}
+
+                        {currentLessons.length === 0 && (
+                            <div className="text-center py-12 text-gray-500 bg-gray-50 rounded-lg border border-dashed">
+                                No chapters found for this subject.
+                            </div>
+                        )}
+                    </div>
+                </div>
+            )}
+        </div>
+    )
+}

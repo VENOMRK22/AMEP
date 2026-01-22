@@ -23,7 +23,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { GripVertical, Plus, Clock, AlertCircle, CheckCircle, Loader2, Circle } from 'lucide-react'
 import { toast } from 'sonner'
-import { updateTaskStatus, createTask, TeamTask } from '@/app/actions/student-pbl-actions'
+import { updateTaskStatus, TeamTask } from '@/app/actions/student-pbl-actions'
 
 const COLUMNS = [
     { id: 'todo', label: 'To Do', icon: Circle, color: 'text-gray-500' },
@@ -46,10 +46,6 @@ interface StudentKanbanProps {
 export function StudentKanban({ teamId, initialTasks, members }: StudentKanbanProps) {
     const [tasks, setTasks] = useState<TeamTask[]>(initialTasks)
     const [activeId, setActiveId] = useState<string | null>(null)
-    const [isAddingTask, setIsAddingTask] = useState(false)
-    const [newTaskTitle, setNewTaskTitle] = useState('')
-    const [newTaskPriority, setNewTaskPriority] = useState('medium')
-    const [dialogOpen, setDialogOpen] = useState(false)
 
     const sensors = useSensors(
         useSensor(MouseSensor, { activationConstraint: { distance: 10 } }),
@@ -91,34 +87,7 @@ export function StudentKanban({ teamId, initialTasks, members }: StudentKanbanPr
         setActiveId(null)
     }
 
-    async function handleAddTask() {
-        if (!newTaskTitle.trim()) return
 
-        setIsAddingTask(true)
-        const result = await createTask(teamId, {
-            title: newTaskTitle.trim(),
-            priority: newTaskPriority
-        })
-
-        if (result.success && result.data) {
-            setTasks(prev => [{
-                id: result.data.id,
-                title: result.data.title,
-                description: result.data.description,
-                status: 'todo',
-                priority: result.data.priority,
-                assigned_to: null,
-                created_at: result.data.created_at
-            }, ...prev])
-            toast.success('Task created!')
-            setNewTaskTitle('')
-            setNewTaskPriority('medium')
-            setDialogOpen(false)
-        } else {
-            toast.error('Failed to create task')
-        }
-        setIsAddingTask(false)
-    }
 
     const activeTask = tasks.find(t => t.id === activeId)
 
@@ -130,49 +99,6 @@ export function StudentKanban({ teamId, initialTasks, members }: StudentKanbanPr
             modifiers={[snapCenterToCursor]}
         >
             <div className="space-y-4">
-                {/* Add Task Button */}
-                <div className="flex justify-end">
-                    <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-                        <DialogTrigger asChild>
-                            <Button className="gap-2 bg-blue-600 hover:bg-blue-700">
-                                <Plus className="w-4 h-4" />
-                                Add Task
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent>
-                            <DialogHeader>
-                                <DialogTitle>Create New Task</DialogTitle>
-                            </DialogHeader>
-                            <div className="space-y-4 pt-4">
-                                <div>
-                                    <label className="text-sm font-medium text-gray-700 mb-1.5 block">Task Title</label>
-                                    <Input
-                                        placeholder="What needs to be done?"
-                                        value={newTaskTitle}
-                                        onChange={(e) => setNewTaskTitle(e.target.value)}
-                                    />
-                                </div>
-                                <div>
-                                    <label className="text-sm font-medium text-gray-700 mb-1.5 block">Priority</label>
-                                    <Select value={newTaskPriority} onValueChange={setNewTaskPriority}>
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="low">Low</SelectItem>
-                                            <SelectItem value="medium">Medium</SelectItem>
-                                            <SelectItem value="high">High</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                                <Button onClick={handleAddTask} disabled={isAddingTask || !newTaskTitle.trim()} className="w-full">
-                                    {isAddingTask ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Create Task'}
-                                </Button>
-                            </div>
-                        </DialogContent>
-                    </Dialog>
-                </div>
-
                 {/* Kanban Board */}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     {COLUMNS.map(column => {

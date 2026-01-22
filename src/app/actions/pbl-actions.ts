@@ -144,21 +144,90 @@ export async function addMemberToTeam(projectId: string, teamId: string, student
     return { success: true }
 }
 
-export async function autoSortTeams(projectId: string, classId: string) {
-    const students = await getClassRoster(classId)
+export async function autoSortTeams(projectId: string, classId: string, maxSize: number = 4) {
+    console.log(`[AutoSort] Starting sort for project ${projectId}, class ${classId}, max ${maxSize}`)
+
+    // 1. Get Project Detail to verify it exists
     const supabase = await createClient()
-    const teamNames = ['Alpha', 'Bravo', 'Charlie', 'Delta']
-    await supabase.from('project_teams').delete().eq('project_id', projectId)
-    for (const name of teamNames) {
-        const { data: team } = await supabase.from('project_teams').insert({ project_id: projectId, name: `Team ${name}` }).select().single()
+    const { data: project } = await supabase.from('projects').select('id').eq('id', projectId).single()
+
+    if (!project) {
+        console.error('[AutoSort] Project not found')
+        return { success: false, error: 'Project not found' }
+    }
+
+    // 2. Get students
+    const students = await getClassRoster(classId)
+    // Add logging to see what we got
+    console.log(`[AutoSort] Found ${students?.length || 0} students`)
+
+    if (!students || students.length === 0) {
+        return { success: false, error: 'No students found in roster. Please add students to the class first.' }
+    }
+
+    // 3. Clear existing teams
+    const { error: deleteError } = await supabase.from('project_teams').delete().eq('project_id', projectId)
+    if (deleteError) {
+        console.error('[AutoSort] Failed to delete existing teams:', deleteError)
+        return { success: false, error: 'Failed to clear existing teams: ' + deleteError.message }
+    }
+
+    // 4. Calculate teams
+    const teamCount = Math.ceil(students.length / maxSize)
+    console.log(`[AutoSort] Creating ${teamCount} teams`)
+
+    const teams: { id: string, index: number }[] = []
+
+    const phonetic = ['Alpha', 'Bravo', 'Charlie', 'Delta', 'Echo', 'Foxtrot', 'Golf', 'Hotel', 'India', 'Juliet', 'Kilo', 'Lima', 'Mike', 'November', 'Oscar', 'Papa', 'Quebec', 'Romeo', 'Sierra', 'Tango', 'Uniform', 'Victor', 'Whiskey', 'X-ray', 'Yankee', 'Zulu']
+
+    for (let i = 0; i < teamCount; i++) {
+        let teamName = `Team ${i + 1}`
+        if (i < phonetic.length) {
+            teamName = `Team ${phonetic[i]}`
+        }
+
+        const { data: team, error: createError } = await supabase
+            .from('project_teams')
+            .insert({ project_id: projectId, name: teamName })
+            .select()
+            .single()
+
+        if (createError) {
+            console.error('[AutoSort] Failed to create team:', createError)
+            return { success: false, error: 'Failed to create team: ' + createError.message }
+        }
+
         if (team) {
-            const count = Math.ceil(students.length / (teamNames.length - teamNames.indexOf(name)))
-            const teamStudents = students.splice(0, count)
-            for (const student of teamStudents) {
-                await supabase.from('team_members').insert({ team_id: team.id, student_id: student.id })
-            }
+            teams.push({ id: team.id, index: i })
         }
     }
+
+    // 5. Distribute Students
+    // Shuffle or Sort? Plan said sort by mastery.
+    students.sort((a: any, b: any) => b.masteryScore - a.masteryScore)
+
+    let successCount = 0;
+
+    for (let i = 0; i < students.length; i++) {
+        const teamIndex = i % teamCount
+        if (!teams[teamIndex]) continue; // Safety check
+
+        const teamId = teams[teamIndex].id
+
+        const { error: addError } = await supabase.from('team_members').insert({
+            team_id: teamId,
+            student_id: students[i].id
+        })
+
+        if (addError) {
+            console.error(`[AutoSort] Failed to add student ${students[i].id} to team ${teamId}:`, addError)
+        } else {
+            successCount++
+        }
+    }
+
+    console.log(`[AutoSort] Successfully added ${successCount}/${students.length} students`)
+
     revalidatePath(`/dashboard/projects/${projectId}/teams`)
     return { success: true }
 }
@@ -229,27 +298,73 @@ export async function getProjectGrades(projectId: string) {
     const teams = await getProjectTeams(projectId)
     const supabase = await createClient()
 
+    // 1. Fetch all peer reviews for this project
+    const { data: reviews } = await supabase
+        .from('peer_reviews')
+        .select('*')
+        .eq('project_id', projectId)
+
     const gradesData: TeamGradeData[] = []
 
     for (const team of teams) {
         const { data: members } = await supabase.from('profiles').select('id, full_name').in('id', team.memberIds)
 
-        // Mock Scores
-        // Scenario: One student did all work (High collab), one did nothing (Low collab)
-        const processedMembers = members?.map((m, i) => ({
-            id: m.id,
-            name: m.full_name,
-            // Randomize distribution slightly
-            collaborationScore: Math.floor(Math.random() * 40) + 60,
-            peerReviewDelta: Math.floor(Math.random() * 20) - 10
-        })) || []
+        // Calculate Team Average Peer Score (for Delta)
+        let teamTotalScore = 0
+        let teamReviewCount = 0
+
+        // Helper to get stats for a student
+        const getStudentStats = (studentId: string) => {
+            const studentReviews = reviews?.filter((r: any) => r.reviewee_id === studentId) || []
+            if (studentReviews.length === 0) return { avg: 0, count: 0 }
+
+            const total = studentReviews.reduce((sum: number, r: any) => {
+                return sum + ((r.collaboration_score + r.contribution_score + r.communication_score) / 3)
+            }, 0)
+
+            return { avg: total / studentReviews.length, count: studentReviews.length }
+        }
+
+        // First pass: Calculate Team Totals
+        members?.forEach(m => {
+            const stats = getStudentStats(m.id)
+            if (stats.count > 0) {
+                teamTotalScore += stats.avg
+                teamReviewCount++
+            }
+        })
+
+        const teamAverage = teamReviewCount > 0 ? (teamTotalScore / teamReviewCount) : 0
+
+        const processedMembers = members?.map((m, i) => {
+            const stats = getStudentStats(m.id)
+
+            // Map 1-5 scale to 0-100 for display
+            // If no reviews, default to 100 (benefit of doubt) or maybe 0? 
+            // Let's use 0 if no reviews to prompt teacher attention, or 50.
+            // Actually, if no reviews, show N/A logic or just 0.
+            const collabScore = stats.count > 0 ? Math.round((stats.avg / 5) * 100) : 0
+
+            // Delta: How much better/worse than team average (in % points roughly)
+            // e.g. Student 4.5, Team 4.0 -> +0.5 -> +10%
+            const delta = stats.count > 0 && teamAverage > 0
+                ? Math.round(((stats.avg - teamAverage) / 5) * 100)
+                : 0
+
+            return {
+                id: m.id,
+                name: m.full_name,
+                collaborationScore: collabScore,
+                peerReviewDelta: delta
+            }
+        }) || []
 
         gradesData.push({
             teamId: team.id,
             teamName: team.name,
             members: processedMembers,
             rubricScores: {
-                research: 0, // Initial 0
+                research: 0,
                 presentation: 0,
                 teamwork: 0
             }

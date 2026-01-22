@@ -108,7 +108,7 @@ async function seedMockStudents(supabase: any, classId: string, className: strin
         const name = shuffledNames[i % shuffledNames.length]
 
         // Create profile
-        await supabase.from('profiles').insert({
+        const { error: profileError } = await supabase.from('profiles').insert({
             id: studentId,
             full_name: name,
             role: 'student',
@@ -117,14 +117,23 @@ async function seedMockStudents(supabase: any, classId: string, className: strin
             standard: standard
         })
 
+        if (profileError) {
+            console.error('Error seeding profile:', profileError)
+            continue
+        }
+
         // Add to class
-        await supabase.from('class_members').insert({
+        const { error: memberError } = await supabase.from('class_members').insert({
             class_id: classId,
             user_id: studentId,
             role: 'student',
             roll_number: i + 1,
             status: 'active'
         })
+
+        if (memberError) {
+            console.error('Error adding mock student to class:', memberError)
+        }
     }
 }
 

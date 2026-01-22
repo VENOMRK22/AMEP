@@ -143,30 +143,34 @@ export async function getStudentProjects(): Promise<StudentProject[]> {
 /**
  * Get student's team and teammates for a project
  */
-export async function getStudentTeam(projectId: string): Promise<{ team: { id: string, name: string } | null, members: TeamMember[] }> {
+export async function getStudentTeam(projectId: string): Promise<{ team: { id: string, name: string, progress: number } | null, members: TeamMember[] }> {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return { team: null, members: [] }
 
     // Find the team the student belongs to for this project
-    const { data: teamMembership } = await supabase
+    const { data: teamMemberships } = await supabase
         .from('team_members')
         .select(`
             team_id,
-            project_teams(id, name, project_id)
+            project_teams(id, name, project_id, progress)
         `)
         .eq('student_id', user.id)
-        .single()
 
-    if (!teamMembership || !(teamMembership as any).project_teams) {
+    if (!teamMemberships || teamMemberships.length === 0) {
         return { team: null, members: [] }
     }
 
-    const teamData = (teamMembership as any).project_teams
-    if (teamData.project_id !== projectId) {
+    // Find the membership that matches the requested project ID
+    const matchingMembership = teamMemberships.find((tm: any) =>
+        tm.project_teams && tm.project_teams.project_id === projectId
+    )
+
+    if (!matchingMembership) {
         return { team: null, members: [] }
     }
 
+    const teamData = (matchingMembership as any).project_teams
     const teamId = teamData.id
 
     // Get all team members with their profile info
@@ -175,7 +179,7 @@ export async function getStudentTeam(projectId: string): Promise<{ team: { id: s
         .select(`
             student_id,
             role,
-            profiles:profiles!student_id(id, full_name, avatar_url)
+            profiles(id, full_name, avatar_url)
         `)
         .eq('team_id', teamId)
 
@@ -187,7 +191,11 @@ export async function getStudentTeam(projectId: string): Promise<{ team: { id: s
     })) || []
 
     return {
-        team: { id: teamId, name: teamData.name },
+        team: {
+            id: teamId,
+            name: teamData.name,
+            progress: teamData.progress || 0
+        },
         members: teamMembers
     }
 }
@@ -284,13 +292,78 @@ export async function createTask(teamId: string, data: { title: string, descript
  */
 export async function updateTaskStatus(taskId: string, status: 'todo' | 'in_progress' | 'review' | 'done') {
     const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
 
-    const { error } = await supabase
+    if (!user) return { success: false, error: 'Unauthorized' }
+
+    // 1. Get current task details to know team & old status
+    const { data: currentTask, error: fetchError } = await supabase
+        .from('team_tasks')
+        .select('team_id, status, title')
+        .eq('id', taskId)
+        .single()
+
+    if (fetchError || !currentTask) return { success: false, error: 'Task not found' }
+
+    const oldStatus = currentTask.status
+    const teamId = currentTask.team_id
+
+    // 2. Update the task status
+    const { error: updateError } = await supabase
         .from('team_tasks')
         .update({ status, updated_at: new Date().toISOString() })
         .eq('id', taskId)
 
-    if (error) return { success: false, error: error.message }
+    if (updateError) return { success: false, error: updateError.message }
+
+    // 3. Insert into task_history
+    if (oldStatus !== status) {
+        await supabase.from('task_history').insert({
+            team_id: teamId,
+            task_id: taskId,
+            old_status: oldStatus,
+            new_status: status,
+            changed_by: user.id,
+            task_title: currentTask.title
+        })
+    }
+
+    // 4. Recalculate and update team progress
+    // Count all tasks
+    const { count: totalTasks, error: countError } = await supabase
+        .from('team_tasks')
+        .select('*', { count: 'exact', head: true })
+        .eq('team_id', teamId)
+
+    // Count done tasks
+    const { count: doneTasks, error: doneCountError } = await supabase
+        .from('team_tasks')
+        .select('*', { count: 'exact', head: true })
+        .eq('team_id', teamId)
+        .eq('status', 'done')
+
+    console.log(`[UpdateProgress] Team ${teamId}: Total ${totalTasks}, Done ${doneTasks}`)
+
+    if (!countError && !doneCountError && totalTasks !== null) {
+        const progress = totalTasks === 0 ? 0 : Math.round((doneTasks! / totalTasks) * 100)
+        console.log(`[UpdateProgress] New Progress: ${progress}`)
+
+        const { error: updateTeamError } = await supabase
+            .from('project_teams')
+            .update({ progress: progress })
+            .eq('id', teamId)
+
+        if (updateTeamError) {
+            console.error('[UpdateProgress] Failed to update progress:', updateTeamError)
+        } else {
+            console.log('[UpdateProgress] Success')
+        }
+    } else {
+        console.error('[UpdateProgress] Count Error:', countError, doneCountError)
+    }
+
+    revalidatePath('/dashboard/student-projects')
+    revalidatePath(`/dashboard/student-projects/${currentTask.team_id}`) // Try to revalidate specific path
     return { success: true }
 }
 

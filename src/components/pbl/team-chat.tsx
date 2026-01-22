@@ -9,7 +9,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Send, AlertTriangle, Loader2, MessageSquare } from 'lucide-react'
 import { toast } from 'sonner'
-import { sendTeamMessage, TeamMessage } from '@/app/actions/student-pbl-actions'
+import { sendTeamMessage, getTeamMessages, TeamMessage } from '@/app/actions/chat-actions'
 
 interface TeamChatProps {
     teamId: string
@@ -21,37 +21,78 @@ export function TeamChat({ teamId, initialMessages, currentUserId }: TeamChatPro
     const [messages, setMessages] = useState<TeamMessage[]>(initialMessages)
     const [newMessage, setNewMessage] = useState('')
     const [isSending, setIsSending] = useState(false)
+    const [isRefreshing, setIsRefreshing] = useState(false)
     const scrollRef = useRef<HTMLDivElement>(null)
+    const lastMessageRef = useRef<number>(messages.length)
+
+    // Poll for new messages every 3 seconds
+    useEffect(() => {
+        const interval = setInterval(async () => {
+            if (isRefreshing) return
+            setIsRefreshing(true)
+            try {
+                const updatedMessages = await getTeamMessages(teamId)
+                // Only update if count changed (basic check, can be improved)
+                if (updatedMessages.length !== messages.length || (updatedMessages.length > 0 && messages.length > 0 && updatedMessages[updatedMessages.length - 1].id !== messages[messages.length - 1].id)) {
+                    setMessages(updatedMessages)
+                }
+            } catch (e) {
+                // silent fail on poll
+            } finally {
+                setIsRefreshing(false)
+            }
+        }, 3000)
+
+        return () => clearInterval(interval)
+    }, [teamId, isRefreshing, messages.length])
+
 
     // Auto-scroll to bottom on new messages
     useEffect(() => {
-        if (scrollRef.current) {
-            scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+        if (scrollRef.current && messages.length > lastMessageRef.current) {
+            const scrollContainer = scrollRef.current.querySelector('[data-radix-scroll-area-viewport]')
+            if (scrollContainer) {
+                scrollContainer.scrollTop = scrollContainer.scrollHeight
+            }
         }
+        lastMessageRef.current = messages.length
     }, [messages])
 
     async function handleSend(isReport: boolean = false) {
         if (!newMessage.trim()) return
 
+        const msgContent = newMessage.trim()
+        setNewMessage('') // Clear immediately for UX
         setIsSending(true)
-        const result = await sendTeamMessage(teamId, newMessage.trim(), isReport)
 
-        if (result.success) {
-            // Optimistically add message
-            setMessages(prev => [...prev, {
-                id: Date.now().toString(),
-                sender_id: currentUserId,
-                sender_name: 'You',
-                content: newMessage.trim(),
-                is_report: isReport,
-                created_at: new Date().toISOString()
-            }])
-            setNewMessage('')
+        // Optimistic Update
+        const optimisticId = 'opt-' + Date.now()
+        const optimisticMsg: TeamMessage = {
+            id: optimisticId,
+            sender_id: currentUserId,
+            sender_name: 'You',
+            content: msgContent,
+            is_report: isReport,
+            created_at: new Date().toISOString()
+        }
+
+        setMessages(prev => [...prev, optimisticMsg])
+
+        const result = await sendTeamMessage(teamId, msgContent, isReport)
+
+        if (!result.success) {
+            toast.error('Failed to send message')
+            // Remove optimistic message
+            setMessages(prev => prev.filter(m => m.id !== optimisticId))
+            setNewMessage(msgContent) // Restore text
+        } else {
+            // refresh immediately to get real ID
+            const updated = await getTeamMessages(teamId)
+            setMessages(updated)
+
             if (isReport) {
                 toast.success('Report sent to teacher!')
             }
-        } else {
-            toast.error('Failed to send message')
         }
         setIsSending(false)
     }
@@ -89,38 +130,46 @@ export function TeamChat({ teamId, initialMessages, currentUserId }: TeamChatPro
     })
 
     return (
-        <Card className="h-[500px] flex flex-col">
-            <CardHeader className="border-b py-4">
+        <Card className="h-[500px] flex flex-col shadow-sm">
+            <CardHeader className="border-b py-4 bg-white rounded-t-lg z-10">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center">
-                            <MessageSquare className="w-5 h-5 text-blue-600" />
+                        <div className="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center border border-indigo-100">
+                            <MessageSquare className="w-5 h-5 text-indigo-600" />
                         </div>
                         <div>
-                            <CardTitle className="text-base">Team Chat</CardTitle>
-                            <p className="text-xs text-gray-500">{messages.length} messages</p>
+                            <CardTitle className="text-base font-semibold text-gray-900">Team Chat</CardTitle>
+                            <div className="flex items-center gap-2">
+                                <span className="relative flex h-2 w-2">
+                                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                                </span>
+                                <p className="text-xs text-gray-500">{messages.length} messages</p>
+                            </div>
                         </div>
                     </div>
                 </div>
             </CardHeader>
 
             {/* Messages Area */}
-            <CardContent className="flex-1 p-0 overflow-hidden">
+            <CardContent className="flex-1 p-0 overflow-hidden bg-gray-50/50 relative">
                 <ScrollArea className="h-full p-4" ref={scrollRef}>
                     {messages.length === 0 ? (
                         <div className="h-full flex flex-col items-center justify-center text-center py-12">
-                            <MessageSquare className="w-12 h-12 text-gray-300 mb-4" />
-                            <p className="text-gray-500">No messages yet.</p>
-                            <p className="text-sm text-gray-400">Start the conversation!</p>
+                            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                                <MessageSquare className="w-8 h-8 text-gray-300" />
+                            </div>
+                            <h3 className="text-sm font-semibold text-gray-900">No messages yet</h3>
+                            <p className="text-xs text-gray-500 mt-1">Start the conversation with your team!</p>
                         </div>
                     ) : (
-                        <div className="space-y-6">
+                        <div className="space-y-6 pb-2">
                             {groupedMessages.map((group, i) => (
                                 <div key={i}>
-                                    <div className="flex items-center gap-2 mb-4">
-                                        <div className="h-px flex-1 bg-gray-200" />
-                                        <span className="text-xs text-gray-400 font-medium">{group.date}</span>
-                                        <div className="h-px flex-1 bg-gray-200" />
+                                    <div className="flex items-center gap-2 mb-4 justify-center">
+                                        <span className="text-[10px] font-medium text-gray-400 bg-gray-100 px-2 py-1 rounded-full uppercase tracking-wider">
+                                            {group.date}
+                                        </span>
                                     </div>
                                     <div className="space-y-3">
                                         {group.messages.map(msg => {
@@ -130,32 +179,31 @@ export function TeamChat({ teamId, initialMessages, currentUserId }: TeamChatPro
                                                     key={msg.id}
                                                     className={`flex gap-3 ${isOwn ? 'flex-row-reverse' : ''}`}
                                                 >
-                                                    <Avatar className="w-8 h-8 shrink-0">
-                                                        <AvatarFallback className={`text-xs ${isOwn ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700'}`}>
+                                                    <Avatar className="w-8 h-8 shrink-0 border-2 border-white shadow-sm">
+                                                        <AvatarFallback className={`text-[10px] font-bold ${isOwn ? 'bg-indigo-100 text-indigo-700' : 'bg-white text-gray-700'}`}>
                                                             {msg.sender_name.charAt(0).toUpperCase()}
                                                         </AvatarFallback>
                                                     </Avatar>
-                                                    <div className={`max-w-[70%] ${isOwn ? 'text-right' : ''}`}>
-                                                        <div className="flex items-center gap-2 mb-1">
-                                                            <span className={`text-xs font-medium ${isOwn ? 'text-blue-600' : 'text-gray-700'}`}>
+                                                    <div className={`max-w-[75%] ${isOwn ? 'items-end' : 'items-start'} flex flex-col`}>
+                                                        <div className="flex items-center gap-1.5 mb-1 px-1">
+                                                            <span className={`text-[10px] font-semibold ${isOwn ? 'text-indigo-600' : 'text-gray-700'}`}>
                                                                 {isOwn ? 'You' : msg.sender_name}
                                                             </span>
                                                             <span className="text-[10px] text-gray-400">{formatTime(msg.created_at)}</span>
-                                                            {msg.is_report && (
-                                                                <Badge variant="destructive" className="text-[9px] px-1.5 py-0 gap-0.5">
-                                                                    <AlertTriangle className="w-2.5 h-2.5" />
-                                                                    Report
-                                                                </Badge>
-                                                            )}
                                                         </div>
                                                         <div className={`
-                                                            inline-block p-3 rounded-xl text-sm
+                                                            relative px-3 py-2 text-sm shadow-sm
                                                             ${isOwn
-                                                                ? 'bg-blue-600 text-white rounded-br-sm'
-                                                                : 'bg-gray-100 text-gray-900 rounded-bl-sm'}
-                                                            ${msg.is_report ? 'border-2 border-red-200' : ''}
+                                                                ? 'bg-indigo-600 text-white rounded-2xl rounded-tr-sm'
+                                                                : 'bg-white text-gray-800 rounded-2xl rounded-tl-sm border border-gray-100'}
+                                                            ${msg.is_report ? 'border-2 border-red-400 bg-red-50 text-red-900' : ''}
                                                         `}>
                                                             {msg.content}
+                                                            {msg.is_report && (
+                                                                <div className="flex items-center gap-1 mt-1 text-[10px] font-bold text-red-600 uppercase tracking-wider">
+                                                                    <AlertTriangle className="w-3 h-3" /> Reported
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     </div>
                                                 </div>
@@ -170,42 +218,43 @@ export function TeamChat({ teamId, initialMessages, currentUserId }: TeamChatPro
             </CardContent>
 
             {/* Input Area */}
-            <div className="p-4 border-t bg-gray-50">
-                <div className="flex gap-2">
-                    <Input
-                        placeholder="Type a message..."
-                        value={newMessage}
-                        onChange={(e) => setNewMessage(e.target.value)}
-                        onKeyDown={(e) => {
-                            if (e.key === 'Enter' && !e.shiftKey) {
-                                e.preventDefault()
-                                handleSend(false)
-                            }
-                        }}
-                        disabled={isSending}
-                        className="flex-1"
-                    />
+            <div className="p-3 border-t bg-white">
+                <div className="flex gap-2 items-end">
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleSend(true)}
+                        disabled={isSending || !newMessage.trim()}
+                        className="text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors h-10 w-10 shrink-0"
+                        title="Flag as Report"
+                    >
+                        <AlertTriangle className="w-5 h-5" />
+                    </Button>
+
+                    <div className="flex-1 relative">
+                        <Input
+                            placeholder="Type a message..."
+                            value={newMessage}
+                            onChange={(e) => setNewMessage(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                    e.preventDefault()
+                                    handleSend(false)
+                                }
+                            }}
+                            disabled={isSending}
+                            className="pr-10 py-5 bg-gray-50 border-gray-200 focus-visible:ring-indigo-500 focus-visible:ring-offset-0"
+                        />
+                    </div>
+
                     <Button
                         onClick={() => handleSend(false)}
                         disabled={isSending || !newMessage.trim()}
-                        className="bg-blue-600 hover:bg-blue-700"
+                        className={`h-10 w-10 p-0 rounded-full shrink-0 ${isSending ? 'bg-indigo-400' : 'bg-indigo-600 hover:bg-indigo-700 shadow-md hover:shadow-lg transition-all'}`}
                     >
-                        {isSending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                    </Button>
-                    <Button
-                        variant="outline"
-                        onClick={() => handleSend(true)}
-                        disabled={isSending || !newMessage.trim()}
-                        className="gap-1.5 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
-                        title="Send as a report to teacher"
-                    >
-                        <AlertTriangle className="w-4 h-4" />
-                        Report
+                        {isSending ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : <Send className="w-4 h-4 text-white ml-0.5" />}
                     </Button>
                 </div>
-                <p className="text-[10px] text-gray-400 mt-2 text-center">
-                    Use "Report" to flag important issues for your teacher
-                </p>
             </div>
         </Card>
     )
