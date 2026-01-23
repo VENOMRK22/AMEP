@@ -44,6 +44,7 @@ const teacherNavItems = [
     { label: 'My Classes', icon: GraduationCap, href: '/dashboard/classes' },
     { label: 'Projects', icon: Briefcase, href: '/dashboard/projects' },
     { label: 'Students', icon: Users, href: '/dashboard/students' },
+    { label: 'Learning Analytics', icon: Brain, href: '/dashboard/learning-analytics' },
     { label: 'Assignments', icon: ClipboardList, href: '/dashboard/assignments' },
     { label: 'Live Sessions', icon: BarChart, href: '/dashboard/live-sessions' },
     { label: 'Profile', icon: User, href: '/dashboard/profile' },
