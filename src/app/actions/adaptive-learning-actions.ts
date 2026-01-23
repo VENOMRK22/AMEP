@@ -96,19 +96,99 @@ async function generateAIQuestion(ctx: QuestionContext) {
     const correctOptionIndex = Math.floor(Math.random() * 4)
     const optionLabels = ['A', 'B', 'C', 'D']
 
-    // Randomize question type
-    const questionTypes = [
+    // Subject-specific question types
+    const subjectLower = ctx.subject?.toLowerCase() || ''
+
+    const mathScienceTypes = [
         "definition-based question",
-        "application-based problem",
-        "fill-in-the-blank",
-        "calculation problem",
-        "concept comparison question",
-        "cause-and-effect question",
-        "example identification question",
-        "diagram interpretation question",
-        "real-world scenario question"
+        "concept explanation question",
+        "formula identification question",
+        "simple calculation problem",
+        "comparison question",
+        "real-world application question"
     ]
-    const randomType = questionTypes[Math.floor(Math.random() * questionTypes.length)]
+
+    const languageTypes = [
+        "comprehension question",
+        "vocabulary meaning question",
+        "grammar identification question",
+        "fill-in-the-blank",
+        "sentence correction question",
+        "passage analysis question"
+    ]
+
+    const socialScienceTypes = [
+        "definition-based question",
+        "cause-and-effect question",
+        "historical event question",
+        "concept comparison question",
+        "map or diagram question",
+        "real-world application question"
+    ]
+
+    // Select question types based on subject
+    let availableTypes: string[]
+    if (subjectLower.includes('math') || subjectLower.includes('science') || subjectLower.includes('physics') || subjectLower.includes('chemistry') || subjectLower.includes('biology')) {
+        availableTypes = mathScienceTypes
+    } else if (subjectLower.includes('english') || subjectLower.includes('hindi') || subjectLower.includes('marathi') || subjectLower.includes('language')) {
+        availableTypes = languageTypes
+    } else if (subjectLower.includes('history') || subjectLower.includes('geography') || subjectLower.includes('civics') || subjectLower.includes('social')) {
+        availableTypes = socialScienceTypes
+    } else {
+        // Default balanced types
+        availableTypes = [
+            "definition-based question",
+            "concept explanation question",
+            "fill-in-the-blank",
+            "comparison question",
+            "real-world application question"
+        ]
+    }
+
+    // Filter by difficulty - avoid complex calculations for beginners
+    if (ctx.difficulty < 0.4) {
+        // Easy: Only simple recall types, NO calculations
+        availableTypes = availableTypes.filter(t =>
+            !t.includes('calculation') &&
+            !t.includes('analysis') &&
+            !t.includes('application')
+        )
+        // Ensure at least basic types remain
+        if (availableTypes.length === 0) {
+            availableTypes = ["definition-based question", "fill-in-the-blank"]
+        }
+    } else if (ctx.difficulty < 0.7) {
+        // Medium: Allow applications but avoid complex calculations
+        availableTypes = availableTypes.filter(t => !t.includes('complex'))
+    }
+    // High difficulty: all types allowed
+
+    const randomType = availableTypes[Math.floor(Math.random() * availableTypes.length)]
+
+    // Build difficulty description for clearer AI instructions
+    let difficultyDescription: string
+    if (ctx.difficulty < 0.4) {
+        difficultyDescription = `EASY (${ctx.difficulty})
+          → Use SIMPLE, clear language suitable for beginners
+          → Ask DIRECT recall questions like "What is...", "Define...", "Name the..."
+          → NO calculations or numerical problems
+          → Focus on basic concepts and definitions
+          → Keep the question SHORT and straightforward`
+    } else if (ctx.difficulty < 0.7) {
+        difficultyDescription = `MEDIUM (${ctx.difficulty})
+          → Use moderate complexity language
+          → Ask application questions like "Explain how...", "What happens when..."
+          → Simple calculations are allowed (if math/science)
+          → Connect concepts to real-world examples
+          → Require understanding, not just memorization`
+    } else {
+        difficultyDescription = `HARD (${ctx.difficulty})
+          → Use advanced language and terminology
+          → Ask analytical questions like "Compare...", "Analyze...", "Why does..."
+          → Complex multi-step problems are allowed
+          → Require critical thinking and synthesis
+          → Challenge the student's deep understanding`
+    }
 
     const prompt = `
         Role: Expert Maharashtra State Board Teacher.
@@ -118,19 +198,19 @@ async function generateAIQuestion(ctx: QuestionContext) {
         - Standard: ${ctx.standard}
         - Subject: ${ctx.subject}
         - Topic: ${ctx.topic}
-        - Difficulty: ${ctx.difficulty} (Scale 0.1-1.0)
         - Bloom's Level: ${ctx.bloom}
         - Question Type: ${randomType}
         - Unique Seed: ${uniqueSeed}
 
+        DIFFICULTY LEVEL: ${difficultyDescription}
+
         CRITICAL REQUIREMENTS:
         1. The correct answer MUST be Option ${optionLabels[correctOptionIndex]} (the ${correctOptionIndex + 1}th option).
         2. All 4 options must be plausible and DIFFERENT from each other.
-        3. DO NOT ask generic questions like "Which force..." - be CREATIVE and SPECIFIC!
-        4. Cover DIFFERENT aspects, formulas, laws, or applications of the topic.
+        3. STRICTLY follow the difficulty level instructions above!
+        4. Match the question complexity to the student's current level.
         5. Vary sentence structure and question phrasing.
-        6. Include numerical problems, comparisons, or real-world examples when appropriate.
-        7. Output ONLY valid JSON in this exact format:
+        6. Output ONLY valid JSON in this exact format:
         
         {
             "content": "Your unique question text here...",
@@ -144,7 +224,7 @@ async function generateAIQuestion(ctx: QuestionContext) {
         const completion = await groq.chat.completions.create({
             messages: [{ role: "user", content: prompt }],
             model: "llama-3.3-70b-versatile",
-            temperature: 1.0, // Maximum creativity
+            temperature: 0.7, // Reduced for more consistent output
             response_format: { type: "json_object" }
         })
 

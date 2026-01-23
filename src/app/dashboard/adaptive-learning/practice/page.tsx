@@ -2,6 +2,9 @@ import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { PracticeSession } from "@/components/adaptive-learning/practice-session"
 import { getNextQuestion } from "@/app/actions/adaptive-learning-actions"
+import Link from "next/link"
+import { ArrowLeft } from "lucide-react"
+import { Button } from "@/components/ui/button"
 
 interface PageProps {
     searchParams: {
@@ -41,7 +44,13 @@ export default async function PracticePage({ searchParams }: any) {
     // Pass to Client Component
     return (
         <div className="min-h-screen bg-gray-50 py-12">
-            <div className="text-center mb-8">
+            <div className="relative text-center mb-8">
+                <Link href="/dashboard/adaptive-learning" className="absolute left-4 top-1/2 -translate-y-1/2">
+                    <Button variant="outline" size="sm" className="gap-2">
+                        <ArrowLeft className="h-4 w-4" />
+                        Leave
+                    </Button>
+                </Link>
                 <h1 className="text-2xl font-bold text-gray-900">Focus Mode</h1>
                 <p className="text-gray-500">Practice Session</p>
             </div>
