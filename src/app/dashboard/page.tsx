@@ -1,8 +1,8 @@
-
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { BookOpen, Clock, Users, Calendar, TrendingUp, ClipboardList } from 'lucide-react'
+import { BookOpen, Clock, Users, Calendar, TrendingUp, ClipboardList, Video } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 
 export default async function DashboardPage() {
     const supabase = await createClient()
@@ -33,9 +33,9 @@ function StudentDashboard({ profile }: { profile: any }) {
             {/* Welcome Banner */}
             <div className="bg-gradient-to-r from-blue-900 to-indigo-900 rounded-2xl p-8 text-white shadow-xl relative overflow-hidden">
                 <div className="relative z-10">
-                    <h1 className="text-3xl font-bold mb-2">Welcome back, {profile?.full_name?.split(' ')[0]}!</h1>
+                    <h1 className="text-3xl font-bold mb-2">Welcome, {profile?.full_name?.split(' ')[0]}!</h1>
                     <p className="text-blue-100 max-w-xl">
-                        Ready to continue your learning journey? You have 2 assignments pending for this week.
+                        Ready to start your learning journey? Explore your dashboard to get started.
                     </p>
                 </div>
                 <div className="absolute right-0 top-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
@@ -46,39 +46,41 @@ function StudentDashboard({ profile }: { profile: any }) {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 <StatsCard
                     title="Attendance"
-                    value="92%"
+                    value="--"
                     icon={Calendar}
-                    trend="+2%"
-                    trendUp={true}
+                    subtext="No records yet"
                     color="blue"
                 />
                 <StatsCard
                     title="Assignments"
-                    value="12/15"
+                    value="0"
                     icon={BookOpen}
-                    subtext="Submitted"
+                    subtext="Pending"
                     color="blue"
                 />
                 <StatsCard
                     title="Study Hours"
-                    value="24h"
+                    value="0h"
                     icon={Clock}
                     subtext="This week"
                     color="blue"
                 />
                 <StatsCard
                     title="Avg. Grade"
-                    value="A"
+                    value="--"
                     icon={TrendingUp}
-                    trend="Consistent"
-                    trendUp={true}
+                    subtext="No grades yet"
                     color="blue"
                 />
             </div>
 
             {/* Content Area Placeholder */}
-            <div className="bg-white rounded-xl border border-gray-100 h-96 flex items-center justify-center text-gray-400">
-                <p>Class Schedule / Recent Activity timeline will go here</p>
+            <div className="bg-white rounded-xl border border-gray-100 h-96 flex flex-col items-center justify-center text-gray-400 p-6 text-center">
+                <div className="bg-gray-50 p-4 rounded-full mb-4">
+                    <ClipboardList className="w-8 h-8 text-gray-300" />
+                </div>
+                <p className="text-lg font-medium text-gray-500">Your Activity Log</p>
+                <p className="text-sm">Class schedule and recent activity will appear here once you start using the app.</p>
             </div>
         </div>
     )
@@ -95,14 +97,20 @@ function TeacherDashboard({ profile }: { profile: any }) {
                 <div className="relative z-10">
                     <h1 className="text-3xl font-bold mb-2">Welcome, {profile?.full_name?.split(' ')[0]}!</h1>
                     <p className="text-indigo-100 max-w-xl">
-                        You have 3 classes scheduled today. {subjects.length > 0 && `Teaching: ${subjects.slice(0, 2).join(', ')}`}
+                        Ready to manage your classroom? Create your first class or assignment to get started.
                     </p>
                     <div className="flex gap-2 mt-4">
-                        {classes.slice(0, 3).map((cls: string) => (
-                            <span key={cls} className="px-3 py-1 bg-white/10 rounded-full text-sm font-medium">
-                                {cls}
+                        {classes.length > 0 ? (
+                            classes.slice(0, 3).map((cls: string) => (
+                                <span key={cls} className="px-3 py-1 bg-white/10 rounded-full text-sm font-medium">
+                                    {cls}
+                                </span>
+                            ))
+                        ) : (
+                             <span className="px-3 py-1 bg-white/5 rounded-full text-sm font-medium italic opacity-70">
+                                No classes assigned
                             </span>
-                        ))}
+                        )}
                     </div>
                 </div>
                 <div className="absolute right-0 top-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
@@ -113,31 +121,30 @@ function TeacherDashboard({ profile }: { profile: any }) {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                 <StatsCard
                     title="Total Students"
-                    value="120"
+                    value="0"
                     icon={Users}
                     subtext="Across all classes"
                     color="indigo"
                 />
                 <StatsCard
                     title="Classes Today"
-                    value="3"
+                    value="0"
                     icon={BookOpen}
-                    subtext="Next: 10:30 AM"
+                    subtext="No classes scheduled"
                     color="indigo"
                 />
                 <StatsCard
                     title="Pending Reviews"
-                    value="18"
+                    value="0"
                     icon={ClipboardList}
                     subtext="Assignments"
                     color="indigo"
                 />
                 <StatsCard
                     title="Avg. Class Score"
-                    value="78%"
+                    value="--"
                     icon={TrendingUp}
-                    trend="+5%"
-                    trendUp={true}
+                    subtext="No data yet"
                     color="indigo"
                 />
             </div>
@@ -165,8 +172,12 @@ function TeacherDashboard({ profile }: { profile: any }) {
             </div>
 
             {/* Content Area Placeholder */}
-            <div className="bg-white rounded-xl border border-gray-100 h-64 flex items-center justify-center text-gray-400">
-                <p>Today's Schedule / Recent submissions will go here</p>
+            <div className="bg-white rounded-xl border border-gray-100 h-64 flex flex-col items-center justify-center text-gray-400 p-6 text-center">
+                 <div className="bg-gray-50 p-4 rounded-full mb-4">
+                    <Calendar className="w-8 h-8 text-gray-300" />
+                </div>
+                <p className="text-lg font-medium text-gray-500">No scheduled classes</p>
+                <p className="text-sm">Your daily schedule and recent activity will appear here.</p>
             </div>
         </div>
     )
@@ -219,3 +230,5 @@ function QuickActionCard({ title, description, icon: Icon, href }: any) {
         </a>
     )
 }
+
+

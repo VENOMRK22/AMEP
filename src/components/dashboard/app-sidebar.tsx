@@ -20,7 +20,8 @@ import {
     ClipboardList,
     GraduationCap,
     Briefcase,
-    Brain
+    Brain,
+    Video
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { signout } from '@/app/actions/auth-actions'
@@ -32,7 +33,7 @@ const studentNavItems = [
     { label: 'Start Learning', icon: Brain, href: '/dashboard/adaptive-learning' },
     { label: 'Projects', icon: Briefcase, href: '/dashboard/student-projects' },
     { label: 'Assignments', icon: FileText, href: '/dashboard/assignments' },
-    { label: 'Performance', icon: BarChart, href: '/dashboard/performance' },
+    { label: 'Live Session', icon: Video, href: '/dashboard/live-sessions' },
     { label: 'Profile', icon: User, href: '/dashboard/profile' },
     { label: 'Settings', icon: Settings, href: '/dashboard/settings' },
 ]
@@ -44,7 +45,7 @@ const teacherNavItems = [
     { label: 'Projects', icon: Briefcase, href: '/dashboard/projects' },
     { label: 'Students', icon: Users, href: '/dashboard/students' },
     { label: 'Assignments', icon: ClipboardList, href: '/dashboard/assignments' },
-    { label: 'Reports', icon: BarChart, href: '/dashboard/reports' },
+    { label: 'Live Sessions', icon: BarChart, href: '/dashboard/live-sessions' },
     { label: 'Profile', icon: User, href: '/dashboard/profile' },
     { label: 'Settings', icon: Settings, href: '/dashboard/settings' },
 ]
