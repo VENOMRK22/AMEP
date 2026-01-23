@@ -6,10 +6,15 @@ import {
     Users, Brain, AlertTriangle, TrendingUp, BookOpen,
     Clock, Activity
 } from "lucide-react"
-import { getClassMasteryOverview, getStudentMasteryList, getLessonMasteryHeatmap } from "@/app/actions/teacher-mastery-actions"
+import { getClassMasteryOverview, getStudentMasteryList, getLessonMasteryHeatmap, getTeacherClasses } from "@/app/actions/teacher-mastery-actions"
 import { cn } from "@/lib/utils"
+import Link from "next/link"
 
-export default async function LearningAnalyticsPage() {
+interface PageProps {
+    searchParams: { classId?: string }
+}
+
+export default async function LearningAnalyticsPage({ searchParams }: PageProps) {
     const supabase = await createClient()
     const { data: { user } } = await supabase.auth.getUser()
 
@@ -25,30 +30,80 @@ export default async function LearningAnalyticsPage() {
         redirect('/dashboard')
     }
 
-    // Fetch all data
+    // Get selected class from URL
+    const params = await searchParams
+    const selectedClassId = params?.classId || undefined
+
+    // Fetch classes for dropdown
+    const classes = await getTeacherClasses(user.id)
+
+    // Fetch data (filtered by class if selected)
     const [overview, students, heatmapData] = await Promise.all([
-        getClassMasteryOverview(user.id),
-        getStudentMasteryList(user.id),
-        getLessonMasteryHeatmap(user.id)
+        getClassMasteryOverview(user.id, selectedClassId),
+        getStudentMasteryList(user.id, selectedClassId),
+        getLessonMasteryHeatmap(user.id, selectedClassId)
     ])
 
     const atRiskStudents = students.filter(s => s.status === 'at-risk')
+    const selectedClass = classes.find(c => c.id === selectedClassId)
 
     return (
         <div className="space-y-8">
             {/* Header */}
             <div className="bg-gradient-to-r from-violet-900 to-indigo-900 rounded-2xl p-8 text-white shadow-xl relative overflow-hidden">
                 <div className="relative z-10">
-                    <div className="flex items-center gap-3 mb-2">
-                        <Brain className="w-8 h-8" />
-                        <h1 className="text-3xl font-bold">Learning Analytics</h1>
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <div className="flex items-center gap-3 mb-2">
+                                <Brain className="w-8 h-8" />
+                                <h1 className="text-3xl font-bold">Learning Analytics</h1>
+                            </div>
+                            <p className="text-violet-100 max-w-xl">
+                                Monitor student progress in adaptive learning. Identify struggling students and track mastery across topics.
+                            </p>
+                        </div>
                     </div>
-                    <p className="text-violet-100 max-w-xl">
-                        Monitor student progress in adaptive learning. Identify struggling students and track mastery across topics.
-                    </p>
                 </div>
                 <div className="absolute right-0 top-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
             </div>
+
+            {/* Class Selector */}
+            <Card className="border-gray-100">
+                <CardContent className="p-4">
+                    <div className="flex items-center gap-4 flex-wrap">
+                        <span className="text-sm font-medium text-gray-600">Select Class:</span>
+                        <div className="flex gap-2 flex-wrap">
+                            <Link href="/dashboard/learning-analytics">
+                                <button className={cn(
+                                    "px-4 py-2 rounded-lg text-sm font-medium transition-all",
+                                    !selectedClassId
+                                        ? "bg-indigo-600 text-white"
+                                        : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                                )}>
+                                    All Classes
+                                </button>
+                            </Link>
+                            {classes.map((cls) => (
+                                <Link key={cls.id} href={`/dashboard/learning-analytics?classId=${cls.id}`}>
+                                    <button className={cn(
+                                        "px-4 py-2 rounded-lg text-sm font-medium transition-all",
+                                        selectedClassId === cls.id
+                                            ? "bg-indigo-600 text-white"
+                                            : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                                    )}>
+                                        {cls.name} ({cls.standard})
+                                    </button>
+                                </Link>
+                            ))}
+                        </div>
+                    </div>
+                    {selectedClass && (
+                        <p className="mt-2 text-sm text-gray-500">
+                            Showing analytics for: <span className="font-medium text-indigo-600">{selectedClass.name}</span>
+                        </p>
+                    )}
+                </CardContent>
+            </Card>
 
             {/* Stats Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -103,6 +158,7 @@ export default async function LearningAnalyticsPage() {
                             <div className="p-8 text-center text-gray-400">
                                 <Brain className="w-12 h-12 mx-auto mb-3 opacity-50" />
                                 <p>No students have started adaptive learning yet.</p>
+                                <p className="text-sm mt-1">Students will appear here once they start practicing.</p>
                             </div>
                         ) : (
                             <div className="overflow-x-auto">

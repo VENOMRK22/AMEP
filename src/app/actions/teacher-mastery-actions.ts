@@ -3,16 +3,38 @@
 import { createClient } from "@/lib/supabase/server"
 
 /**
- * Get overview stats for teacher's classes
+ * Get list of classes for this teacher
  */
-export async function getClassMasteryOverview(teacherId: string) {
+export async function getTeacherClasses(teacherId: string) {
     const supabase = await createClient()
 
-    // Get all classes taught by this teacher
     const { data: classes } = await supabase
         .from('classes')
+        .select('id, name, standard')
+        .eq('created_by', teacherId)
+        .order('name')
+
+    return classes || []
+}
+
+/**
+ * Get overview stats for teacher's classes
+ * @param classId - Optional: filter by specific class
+ */
+export async function getClassMasteryOverview(teacherId: string, classId?: string) {
+    const supabase = await createClient()
+
+    // Get classes - either specific or all
+    let classQuery = supabase
+        .from('classes')
         .select('id, name')
-        .eq('teacher_id', teacherId)
+        .eq('created_by', teacherId)
+
+    if (classId) {
+        classQuery = classQuery.eq('id', classId)
+    }
+
+    const { data: classes } = await classQuery
 
     if (!classes || classes.length === 0) {
         return {
@@ -26,13 +48,14 @@ export async function getClassMasteryOverview(teacherId: string) {
 
     const classIds = classes.map(c => c.id)
 
-    // Get students in these classes
-    const { data: enrollments } = await supabase
-        .from('class_enrollments')
-        .select('student_id')
+    // Get students in these classes using class_members
+    const { data: members } = await supabase
+        .from('class_members')
+        .select('user_id')
         .in('class_id', classIds)
+        .eq('role', 'student')
 
-    if (!enrollments || enrollments.length === 0) {
+    if (!members || members.length === 0) {
         return {
             totalStudents: 0,
             avgMastery: 0,
@@ -42,7 +65,7 @@ export async function getClassMasteryOverview(teacherId: string) {
         }
     }
 
-    const studentIds = [...new Set(enrollments.map(e => e.student_id))]
+    const studentIds = [...new Set(members.map(m => m.user_id))]
 
     // Get mastery records for these students
     const { data: masteryRecords } = await supabase
@@ -121,36 +144,44 @@ export async function getClassMasteryOverview(teacherId: string) {
 
 /**
  * Get detailed student mastery list
+ * @param classId - Optional: filter by specific class
  */
-export async function getStudentMasteryList(teacherId: string) {
+export async function getStudentMasteryList(teacherId: string, classId?: string) {
     const supabase = await createClient()
 
-    // Get all classes taught by this teacher
-    const { data: classes } = await supabase
+    // Get classes
+    let classQuery = supabase
         .from('classes')
         .select('id')
-        .eq('teacher_id', teacherId)
+        .eq('created_by', teacherId)
+
+    if (classId) {
+        classQuery = classQuery.eq('id', classId)
+    }
+
+    const { data: classes } = await classQuery
 
     if (!classes || classes.length === 0) return []
 
     const classIds = classes.map(c => c.id)
 
     // Get students in these classes with their profiles
-    const { data: enrollments } = await supabase
-        .from('class_enrollments')
+    const { data: members } = await supabase
+        .from('class_members')
         .select(`
-            student_id,
-            profiles!class_enrollments_student_id_fkey(id, full_name, email)
+            user_id,
+            profiles(id, full_name, email)
         `)
         .in('class_id', classIds)
+        .eq('role', 'student')
 
-    if (!enrollments || enrollments.length === 0) return []
+    if (!members || members.length === 0) return []
 
     // Get unique students
     const studentMap = new Map<string, any>()
-    enrollments.forEach(e => {
-        if (e.profiles && !studentMap.has(e.student_id)) {
-            studentMap.set(e.student_id, e.profiles)
+    members.forEach(m => {
+        if (m.profiles && !studentMap.has(m.user_id)) {
+            studentMap.set(m.user_id, m.profiles)
         }
     })
 
@@ -206,32 +237,40 @@ export async function getStudentMasteryList(teacherId: string) {
 
 /**
  * Get lesson-wise mastery for heatmap
+ * @param classId - Optional: filter by specific class
  */
-export async function getLessonMasteryHeatmap(teacherId: string) {
+export async function getLessonMasteryHeatmap(teacherId: string, classId?: string) {
     const supabase = await createClient()
 
     // Get classes
-    const { data: classes } = await supabase
+    let classQuery = supabase
         .from('classes')
         .select('id')
-        .eq('teacher_id', teacherId)
+        .eq('created_by', teacherId)
+
+    if (classId) {
+        classQuery = classQuery.eq('id', classId)
+    }
+
+    const { data: classes } = await classQuery
 
     if (!classes || classes.length === 0) return { students: [], lessons: [], data: [] }
 
     const classIds = classes.map(c => c.id)
 
     // Get students
-    const { data: enrollments } = await supabase
-        .from('class_enrollments')
-        .select('student_id, profiles!class_enrollments_student_id_fkey(full_name)')
+    const { data: members } = await supabase
+        .from('class_members')
+        .select('user_id, profiles(full_name)')
         .in('class_id', classIds)
+        .eq('role', 'student')
 
-    if (!enrollments || enrollments.length === 0) return { students: [], lessons: [], data: [] }
+    if (!members || members.length === 0) return { students: [], lessons: [], data: [] }
 
     const uniqueStudents = new Map<string, string>()
-    enrollments.forEach(e => {
-        if (e.profiles && !uniqueStudents.has(e.student_id)) {
-            uniqueStudents.set(e.student_id, (e.profiles as any).full_name || 'Unknown')
+    members.forEach(m => {
+        if (m.profiles && !uniqueStudents.has(m.user_id)) {
+            uniqueStudents.set(m.user_id, (m.profiles as any).full_name || 'Unknown')
         }
     })
 
