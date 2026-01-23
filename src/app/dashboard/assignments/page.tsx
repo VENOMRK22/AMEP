@@ -10,6 +10,7 @@ import {
 import { getStudentHomework, getStudentStreak } from "@/app/actions/homework-actions"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
+import { TeacherHomeworkDashboard } from "@/components/dashboard/assignments/teacher-homework-dashboard"
 
 export default async function AssignmentsPage() {
     const supabase = await createClient()
@@ -22,6 +23,10 @@ export default async function AssignmentsPage() {
         .select('role, full_name')
         .eq('id', user.id)
         .single()
+
+    if (profile?.role === 'teacher') {
+        return <TeacherHomeworkDashboard teacherId={user.id} />
+    }
 
     if (profile?.role !== 'student') {
         redirect('/dashboard')
