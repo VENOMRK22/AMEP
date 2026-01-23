@@ -20,8 +20,9 @@ interface QuestionContext {
 /**
  * 1. GetNextQuestion (PURE AI MODE - No DB Fetch)
  * Every time, generate a fresh question via AI.
+ * @param previousQuestions - Array of previously asked question texts to avoid repetition
  */
-export async function getNextQuestion(studentId: string, lessonId: number) {
+export async function getNextQuestion(studentId: string, lessonId: number, previousQuestions: string[] = []) {
     const supabase = await createClient()
 
     // Rule A: Get Mastery Score (Still needed for difficulty adjustment)
@@ -65,9 +66,11 @@ export async function getNextQuestion(studentId: string, lessonId: number) {
     }
 
     // ALWAYS GENERATE NEW QUESTION VIA AI (No DB check)
-    console.log(`[Engine] Generating FRESH question via AI for Lesson ${lessonId}...`)
+    // Pass last 5 questions to avoid (limit to prevent prompt getting too long)
+    const recentQuestions = previousQuestions.slice(-5)
+    console.log(`[Engine] Generating FRESH question via AI for Lesson ${lessonId}...`, { avoidCount: recentQuestions.length })
 
-    const generatedQuestion = await generateAIQuestion(context)
+    const generatedQuestion = await generateAIQuestion(context, recentQuestions)
 
     if (generatedQuestion) {
         // Return directly without saving to DB (Pure Generative Mode)
@@ -88,9 +91,9 @@ export async function getNextQuestion(studentId: string, lessonId: number) {
     return { status: 'ERROR', message: 'Failed to generate question' }
 }
 
-async function generateAIQuestion(ctx: QuestionContext) {
+async function generateAIQuestion(ctx: QuestionContext, previousQuestions: string[] = []) {
     // Add timestamp and random seed to ensure uniqueness
-    const uniqueSeed = `${Date.now()}-${Math.random().toString(36).substring(7)}`
+    const uniqueSeed = `${Date.now()}-${Math.random().toString(36).substring(7)}-${Math.random().toString(36).substring(7)}`
 
     // Randomize which option should be correct (A, B, C, or D)
     const correctOptionIndex = Math.floor(Math.random() * 4)
@@ -165,6 +168,34 @@ async function generateAIQuestion(ctx: QuestionContext) {
 
     const randomType = availableTypes[Math.floor(Math.random() * availableTypes.length)]
 
+    // RANDOMIZATION ENHANCEMENT: Focus areas to explore different aspects
+    const focusAreas = [
+        "definition and meaning",
+        "key characteristics",
+        "examples and instances",
+        "differences and comparisons",
+        "causes and effects",
+        "applications in daily life",
+        "related concepts",
+        "historical background",
+        "important facts",
+        "common misconceptions",
+        "step-by-step process",
+        "advantages and disadvantages",
+        "scientific principles",
+        "famous examples or experiments"
+    ]
+    const randomFocus = focusAreas[Math.floor(Math.random() * focusAreas.length)]
+
+    // RANDOMIZATION: Question starters for variety
+    const questionStarters = [
+        "What", "Which", "How", "Why", "When", "Where",
+        "Define", "Explain", "Identify", "State", "Name",
+        "Give an example of", "What is the meaning of",
+        "What happens when", "What is the purpose of"
+    ]
+    const randomStarter = questionStarters[Math.floor(Math.random() * questionStarters.length)]
+
     // Build difficulty description for clearer AI instructions
     let difficultyDescription: string
     if (ctx.difficulty < 0.4) {
@@ -190,9 +221,14 @@ async function generateAIQuestion(ctx: QuestionContext) {
           → Challenge the student's deep understanding`
     }
 
+    // Build avoid list from previous questions
+    const avoidSection = previousQuestions.length > 0
+        ? `\n        AVOID THESE PREVIOUSLY ASKED QUESTIONS (DO NOT REPEAT OR REPHRASE THESE):\n        ${previousQuestions.map((q, i) => `${i + 1}. "${q}"`).join('\n        ')}\n`
+        : ''
+
     const prompt = `
         Role: Expert Maharashtra State Board Teacher.
-        Task: Create a UNIQUE ${randomType} for the given topic.
+        Task: Create a COMPLETELY UNIQUE and FRESH ${randomType} for the given topic.
         
         Context:
         - Standard: ${ctx.standard}
@@ -202,15 +238,19 @@ async function generateAIQuestion(ctx: QuestionContext) {
         - Question Type: ${randomType}
         - Unique Seed: ${uniqueSeed}
 
-        DIFFICULTY LEVEL: ${difficultyDescription}
+        MANDATORY FOCUS FOR THIS QUESTION: Focus on "${randomFocus}" aspect of the topic.
+        SUGGESTED QUESTION STARTER: Try starting with "${randomStarter}..." 
 
+        DIFFICULTY LEVEL: ${difficultyDescription}
+        ${avoidSection}
         CRITICAL REQUIREMENTS:
         1. The correct answer MUST be Option ${optionLabels[correctOptionIndex]} (the ${correctOptionIndex + 1}th option).
         2. All 4 options must be plausible and DIFFERENT from each other.
         3. STRICTLY follow the difficulty level instructions above!
-        4. Match the question complexity to the student's current level.
-        5. Vary sentence structure and question phrasing.
-        6. Output ONLY valid JSON in this exact format:
+        4. This question MUST be COMPLETELY DIFFERENT from any previously asked questions.
+        5. Focus on the specific aspect mentioned above: "${randomFocus}".
+        6. DO NOT repeat patterns, phrasings, or structures from previous questions.
+        7. Output ONLY valid JSON in this exact format:
         
         {
             "content": "Your unique question text here...",
@@ -224,7 +264,7 @@ async function generateAIQuestion(ctx: QuestionContext) {
         const completion = await groq.chat.completions.create({
             messages: [{ role: "user", content: prompt }],
             model: "llama-3.3-70b-versatile",
-            temperature: 0.7, // Reduced for more consistent output
+            temperature: 0.9, // Higher for more variety
             response_format: { type: "json_object" }
         })
 

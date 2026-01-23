@@ -37,6 +37,11 @@ export function PracticeSession({ studentId, lessonId, initialQuestion, initialM
     const [masteryProgress, setMasteryProgress] = useState(initialMastery)
     const [isPending, startTransition] = useTransition()
 
+    // Track previous questions to avoid repetition (keep last 10)
+    const [questionHistory, setQuestionHistory] = useState<string[]>(
+        initialQuestion ? [initialQuestion.content] : []
+    )
+
     // Auto-fetch if no initial question provided
     useEffect(() => {
         if (!initialQuestion) {
@@ -83,7 +88,8 @@ export function PracticeSession({ studentId, lessonId, initialQuestion, initialM
         setGameState('FETCHING')
         startTransition(async () => {
             // Real fetch with correct arguments
-            const result = await getNextQuestion(studentId, lessonId)
+            // Pass question history to avoid repetition
+            const result = await getNextQuestion(studentId, lessonId, questionHistory)
 
             if (result.status === 'OK' && result.question) {
                 // Short artificial delay for smooth transition if instantaneous
@@ -93,6 +99,10 @@ export function PracticeSession({ studentId, lessonId, initialQuestion, initialM
                     setGameState('QUESTION')
                     setSelectedOption(null)
                     setIsCorrect(null)
+                    // Add to history (keep last 10 to avoid memory bloat)
+                    if (result.question?.content) {
+                        setQuestionHistory(prev => [...prev.slice(-9), result.question!.content])
+                    }
                 }, 500)
             } else {
                 // Retry or show error
