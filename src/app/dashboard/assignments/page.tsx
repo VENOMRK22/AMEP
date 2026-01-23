@@ -1,14 +1,13 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Progress } from "@/components/ui/progress"
 import {
-    BookOpen, Brain, Flame, Star, Trophy, Clock,
-    CheckCircle, PlayCircle, Sparkles, Zap
+    BookOpen, Flame, Star, Trophy, Clock,
+    CheckCircle, PlayCircle, Sparkles, Zap, Calendar, TrendingUp
 } from "lucide-react"
-import { getStudentHomework, getStudentStreak, getAvailableTopics } from "@/app/actions/homework-actions"
+import { getStudentHomework, getStudentStreak } from "@/app/actions/homework-actions"
 import { cn } from "@/lib/utils"
 import Link from "next/link"
 
@@ -20,7 +19,7 @@ export default async function AssignmentsPage() {
 
     const { data: profile } = await supabase
         .from('profiles')
-        .select('role')
+        .select('role, full_name')
         .eq('id', user.id)
         .single()
 
@@ -29,238 +28,215 @@ export default async function AssignmentsPage() {
     }
 
     // Fetch data
-    const [homework, streak, topics] = await Promise.all([
+    const [homework, streak] = await Promise.all([
         getStudentHomework(user.id),
-        getStudentStreak(user.id),
-        getAvailableTopics(user.id)
+        getStudentStreak(user.id)
     ])
 
-    const pendingHomework = homework.filter(h => h.status === 'pending')
-    const inProgressHomework = homework.filter(h => h.status === 'in_progress')
-    const completedHomework = homework.filter(h => h.status === 'completed')
+    // Check if today's homework is already done
+    const today = new Date().toISOString().split('T')[0]
+    const todayHomework = homework.find(h =>
+        h.created_at.split('T')[0] === today
+    )
+    const hasTodayHomework = todayHomework?.status === 'completed'
+    const inProgressHomework = homework.find(h => h.status === 'in_progress')
+
+    // Get completed homework for history
+    const completedHomework = homework.filter(h => h.status === 'completed').slice(0, 5)
+
+    // Calculate stats
+    const totalCompleted = homework.filter(h => h.status === 'completed').length
+    const avgScore = completedHomework.length > 0
+        ? Math.round(completedHomework.reduce((sum, h) => sum + (h.correct_count / h.total_questions) * 100, 0) / completedHomework.length)
+        : 0
 
     return (
-        <div className="space-y-8">
-            {/* Header */}
-            <div className="bg-gradient-to-r from-orange-600 to-amber-600 rounded-2xl p-8 text-white shadow-xl relative overflow-hidden">
-                <div className="relative z-10">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <div className="flex items-center gap-3 mb-2">
-                                <Sparkles className="w-8 h-8" />
-                                <h1 className="text-3xl font-bold">Smart Homework</h1>
-                            </div>
-                            <p className="text-orange-100 max-w-xl">
-                                AI-powered practice adapted to your learning level. Complete daily to build your streak!
-                            </p>
-                        </div>
-                        {/* Streak Badge */}
-                        <div className="hidden md:flex items-center gap-4">
-                            <div className="text-center bg-white/20 rounded-xl px-6 py-3 backdrop-blur">
-                                <div className="flex items-center gap-2 justify-center">
-                                    <Flame className="w-6 h-6 text-yellow-300" />
-                                    <span className="text-3xl font-bold">{streak.current_streak}</span>
-                                </div>
-                                <p className="text-xs text-orange-100">Day Streak</p>
-                            </div>
-                            <div className="text-center bg-white/20 rounded-xl px-6 py-3 backdrop-blur">
-                                <div className="flex items-center gap-2 justify-center">
-                                    <Zap className="w-6 h-6 text-yellow-300" />
-                                    <span className="text-3xl font-bold">{streak.total_xp}</span>
-                                </div>
-                                <p className="text-xs text-orange-100">Total XP</p>
-                            </div>
-                        </div>
+        <div className="max-w-2xl mx-auto space-y-8 py-8 px-4">
+
+            {/* Header with Streak */}
+            <div className="text-center space-y-4">
+                <h1 className="text-3xl font-bold text-gray-800">
+                    {getGreeting()}, {profile?.full_name?.split(' ')[0] || 'Student'}!
+                </h1>
+
+                {/* Streak Display */}
+                <div className="flex justify-center gap-6">
+                    <div className="flex items-center gap-2 bg-orange-50 px-4 py-2 rounded-full">
+                        <Flame className={cn(
+                            "w-6 h-6",
+                            streak.current_streak > 0 ? "text-orange-500" : "text-gray-300"
+                        )} />
+                        <span className="text-xl font-bold text-orange-600">{streak.current_streak}</span>
+                        <span className="text-sm text-orange-400">day streak</span>
+                    </div>
+                    <div className="flex items-center gap-2 bg-amber-50 px-4 py-2 rounded-full">
+                        <Zap className="w-6 h-6 text-amber-500" />
+                        <span className="text-xl font-bold text-amber-600">{streak.total_xp}</span>
+                        <span className="text-sm text-amber-400">XP</span>
                     </div>
                 </div>
-                <div className="absolute right-0 top-0 w-64 h-64 bg-white/10 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
             </div>
 
-            {/* Mobile Streak Stats */}
-            <div className="grid grid-cols-3 gap-4 md:hidden">
-                <Card className="border-orange-200 bg-orange-50">
-                    <CardContent className="p-4 text-center">
-                        <Flame className="w-6 h-6 mx-auto text-orange-500" />
-                        <p className="text-2xl font-bold text-orange-600">{streak.current_streak}</p>
-                        <p className="text-xs text-orange-400">Streak</p>
-                    </CardContent>
-                </Card>
-                <Card className="border-amber-200 bg-amber-50">
-                    <CardContent className="p-4 text-center">
-                        <Trophy className="w-6 h-6 mx-auto text-amber-500" />
-                        <p className="text-2xl font-bold text-amber-600">{streak.longest_streak}</p>
-                        <p className="text-xs text-amber-400">Best</p>
-                    </CardContent>
-                </Card>
-                <Card className="border-yellow-200 bg-yellow-50">
-                    <CardContent className="p-4 text-center">
-                        <Zap className="w-6 h-6 mx-auto text-yellow-500" />
-                        <p className="text-2xl font-bold text-yellow-600">{streak.total_xp}</p>
-                        <p className="text-xs text-yellow-400">XP</p>
-                    </CardContent>
-                </Card>
-            </div>
+            {/* Main CTA - Start Today's Homework */}
+            <Card className={cn(
+                "border-2 overflow-hidden",
+                hasTodayHomework
+                    ? "border-green-200 bg-gradient-to-br from-green-50 to-emerald-50"
+                    : inProgressHomework
+                        ? "border-orange-200 bg-gradient-to-br from-orange-50 to-amber-50"
+                        : "border-indigo-200 bg-gradient-to-br from-indigo-50 to-purple-50"
+            )}>
+                <CardContent className="p-8 text-center">
+                    {hasTodayHomework ? (
+                        <>
+                            <div className="w-20 h-20 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
+                                <CheckCircle className="w-10 h-10 text-green-600" />
+                            </div>
+                            <h2 className="text-2xl font-bold text-green-800 mb-2">Today's Homework Done! 🎉</h2>
+                            <p className="text-green-600 mb-4">Great job! Come back tomorrow to continue your streak.</p>
+                            <div className="flex items-center justify-center gap-2 text-green-700">
+                                <Star className="w-5 h-5 fill-green-500" />
+                                <span>+{todayHomework?.xp_earned || 0} XP earned today</span>
+                            </div>
+                        </>
+                    ) : inProgressHomework ? (
+                        <>
+                            <div className="w-20 h-20 rounded-full bg-orange-100 flex items-center justify-center mx-auto mb-4">
+                                <PlayCircle className="w-10 h-10 text-orange-600" />
+                            </div>
+                            <h2 className="text-2xl font-bold text-orange-800 mb-2">Continue Your Homework</h2>
+                            <p className="text-orange-600 mb-4">
+                                You have {inProgressHomework.total_questions - inProgressHomework.answered_count} questions left
+                            </p>
+                            <Progress
+                                value={(inProgressHomework.answered_count / inProgressHomework.total_questions) * 100}
+                                className="h-2 mb-4 [&>div]:bg-orange-500"
+                            />
+                            <Link href={`/dashboard/assignments/homework/${inProgressHomework.id}`}>
+                                <Button size="lg" className="bg-orange-600 hover:bg-orange-700 gap-2">
+                                    <PlayCircle className="w-5 h-5" />
+                                    Continue Practice
+                                </Button>
+                            </Link>
+                        </>
+                    ) : (
+                        <>
+                            <div className="w-20 h-20 rounded-full bg-indigo-100 flex items-center justify-center mx-auto mb-4">
+                                <Sparkles className="w-10 h-10 text-indigo-600" />
+                            </div>
+                            <h2 className="text-2xl font-bold text-indigo-800 mb-2">Ready for Today's Practice?</h2>
+                            <p className="text-indigo-600 mb-6">
+                                10 smart questions adapted to your level
+                            </p>
+                            <Link href="/dashboard/assignments/start">
+                                <Button size="lg" className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 gap-2 text-lg px-8 py-6">
+                                    <BookOpen className="w-6 h-6" />
+                                    Start Today's Homework
+                                </Button>
+                            </Link>
+                        </>
+                    )}
+                </CardContent>
+            </Card>
 
-            {/* In Progress Homework */}
-            {inProgressHomework.length > 0 && (
-                <section>
-                    <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-                        <PlayCircle className="w-5 h-5 text-orange-500" />
-                        Continue Where You Left Off
-                    </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {inProgressHomework.map((hw) => (
-                            <HomeworkCard key={hw.id} homework={hw} variant="in_progress" />
-                        ))}
-                    </div>
-                </section>
-            )}
-
-            {/* Pending Homework */}
-            {pendingHomework.length > 0 && (
-                <section>
-                    <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-                        <Clock className="w-5 h-5 text-blue-500" />
-                        Ready to Start
-                    </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {pendingHomework.map((hw) => (
-                            <HomeworkCard key={hw.id} homework={hw} variant="pending" />
-                        ))}
-                    </div>
-                </section>
-            )}
-
-            {/* Start New Practice */}
-            <section>
-                <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-                    <Brain className="w-5 h-5 text-indigo-500" />
-                    Start New Smart Practice
-                </h2>
+            {/* Stats Summary */}
+            <div className="grid grid-cols-3 gap-4">
                 <Card className="border-gray-100">
-                    <CardContent className="p-6">
-                        {topics.length === 0 ? (
-                            <div className="text-center py-8 text-gray-400">
-                                <BookOpen className="w-12 h-12 mx-auto mb-3 opacity-50" />
-                                <p>No topics available yet. Join a class to get started!</p>
-                            </div>
-                        ) : (
-                            <div className="space-y-4">
-                                {topics.map((subject: any) => (
-                                    <div key={subject.id}>
-                                        <h3 className="font-medium text-gray-700 mb-2">{subject.name}</h3>
-                                        <div className="flex flex-wrap gap-2">
-                                            {subject.lessons?.map((lesson: any) => (
-                                                <Link
-                                                    key={lesson.id}
-                                                    href={`/dashboard/assignments/generate?lessonId=${lesson.id}`}
-                                                >
-                                                    <Button variant="outline" size="sm" className="gap-2">
-                                                        <Sparkles className="w-3 h-3" />
-                                                        {lesson.name}
-                                                    </Button>
-                                                </Link>
-                                            ))}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
+                    <CardContent className="p-4 text-center">
+                        <Calendar className="w-6 h-6 mx-auto text-blue-500 mb-2" />
+                        <p className="text-2xl font-bold text-gray-800">{totalCompleted}</p>
+                        <p className="text-xs text-gray-500">Completed</p>
                     </CardContent>
                 </Card>
-            </section>
+                <Card className="border-gray-100">
+                    <CardContent className="p-4 text-center">
+                        <TrendingUp className="w-6 h-6 mx-auto text-green-500 mb-2" />
+                        <p className="text-2xl font-bold text-gray-800">{avgScore}%</p>
+                        <p className="text-xs text-gray-500">Avg Score</p>
+                    </CardContent>
+                </Card>
+                <Card className="border-gray-100">
+                    <CardContent className="p-4 text-center">
+                        <Trophy className="w-6 h-6 mx-auto text-amber-500 mb-2" />
+                        <p className="text-2xl font-bold text-gray-800">{streak.longest_streak}</p>
+                        <p className="text-xs text-gray-500">Best Streak</p>
+                    </CardContent>
+                </Card>
+            </div>
 
-            {/* Completed Homework */}
+            {/* Recent History */}
             {completedHomework.length > 0 && (
-                <section>
-                    <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
-                        <CheckCircle className="w-5 h-5 text-green-500" />
-                        Completed ({completedHomework.length})
-                    </h2>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {completedHomework.slice(0, 6).map((hw) => (
-                            <HomeworkCard key={hw.id} homework={hw} variant="completed" />
-                        ))}
+                <div className="space-y-3">
+                    <h3 className="text-lg font-semibold text-gray-700 flex items-center gap-2">
+                        <Clock className="w-5 h-5 text-gray-400" />
+                        Recent Practice
+                    </h3>
+                    <div className="space-y-2">
+                        {completedHomework.map((hw) => {
+                            const score = Math.round((hw.correct_count / hw.total_questions) * 100)
+                            const date = new Date(hw.completed_at || hw.created_at)
+
+                            return (
+                                <Card key={hw.id} className="border-gray-100">
+                                    <CardContent className="p-4 flex items-center justify-between">
+                                        <div className="flex items-center gap-3">
+                                            <div className={cn(
+                                                "w-10 h-10 rounded-full flex items-center justify-center",
+                                                score >= 80 ? "bg-green-100" :
+                                                    score >= 60 ? "bg-yellow-100" : "bg-red-100"
+                                            )}>
+                                                <span className={cn(
+                                                    "text-sm font-bold",
+                                                    score >= 80 ? "text-green-600" :
+                                                        score >= 60 ? "text-yellow-600" : "text-red-600"
+                                                )}>{score}%</span>
+                                            </div>
+                                            <div>
+                                                <p className="font-medium text-gray-800">
+                                                    {(hw.topic_lesson as any)?.name || 'Practice Session'}
+                                                </p>
+                                                <p className="text-xs text-gray-400">
+                                                    {formatDate(date)}
+                                                </p>
+                                            </div>
+                                        </div>
+                                        <div className="flex items-center gap-1 text-amber-500">
+                                            <Star className="w-4 h-4 fill-amber-400" />
+                                            <span className="text-sm font-medium">+{hw.xp_earned}</span>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            )
+                        })}
                     </div>
-                </section>
+                </div>
+            )}
+
+            {/* Empty State */}
+            {completedHomework.length === 0 && !inProgressHomework && !hasTodayHomework && (
+                <div className="text-center py-8 text-gray-400">
+                    <BookOpen className="w-12 h-12 mx-auto mb-3 opacity-50" />
+                    <p>No practice sessions yet.</p>
+                    <p className="text-sm">Complete your first homework to see your history!</p>
+                </div>
             )}
         </div>
     )
 }
 
-function HomeworkCard({ homework, variant }: { homework: any, variant: 'pending' | 'in_progress' | 'completed' }) {
-    const progress = (homework.answered_count / homework.total_questions) * 100
-    const score = homework.answered_count > 0
-        ? Math.round((homework.correct_count / homework.answered_count) * 100)
-        : 0
+function getGreeting(): string {
+    const hour = new Date().getHours()
+    if (hour < 12) return "Good morning"
+    if (hour < 17) return "Good afternoon"
+    return "Good evening"
+}
 
-    const variantStyles = {
-        pending: 'border-gray-200 hover:border-blue-300 hover:shadow-md',
-        in_progress: 'border-orange-200 bg-orange-50/50 hover:shadow-md',
-        completed: 'border-green-200 bg-green-50/30'
-    }
+function formatDate(date: Date): string {
+    const now = new Date()
+    const diffDays = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60 * 24))
 
-    return (
-        <Link href={`/dashboard/assignments/homework/${homework.id}`}>
-            <Card className={cn("transition-all cursor-pointer", variantStyles[variant])}>
-                <CardContent className="p-4">
-                    <div className="flex justify-between items-start mb-3">
-                        <div>
-                            <h3 className="font-semibold text-gray-800 line-clamp-1">{homework.title}</h3>
-                            <p className="text-xs text-gray-400 mt-1">
-                                {(homework.topic_lesson as any)?.name}
-                            </p>
-                        </div>
-                        {variant === 'completed' && (
-                            <Badge
-                                className={cn(
-                                    "text-xs",
-                                    score >= 80 ? "bg-green-100 text-green-700" :
-                                        score >= 60 ? "bg-yellow-100 text-yellow-700" :
-                                            "bg-red-100 text-red-700"
-                                )}
-                            >
-                                {score}%
-                            </Badge>
-                        )}
-                        {variant === 'in_progress' && (
-                            <Badge className="bg-orange-100 text-orange-700 text-xs">
-                                {homework.answered_count}/{homework.total_questions}
-                            </Badge>
-                        )}
-                    </div>
-
-                    {variant !== 'pending' && (
-                        <div className="space-y-2">
-                            <Progress
-                                value={progress}
-                                className={cn(
-                                    "h-2",
-                                    variant === 'completed' ? "[&>div]:bg-green-500" : "[&>div]:bg-orange-500"
-                                )}
-                            />
-                            <div className="flex justify-between text-xs text-gray-500">
-                                <span>{homework.answered_count} answered</span>
-                                <span>{homework.correct_count} correct</span>
-                            </div>
-                        </div>
-                    )}
-
-                    {variant === 'pending' && (
-                        <div className="flex items-center gap-2 mt-3 text-sm text-blue-600">
-                            <PlayCircle className="w-4 h-4" />
-                            <span>Start Practice</span>
-                        </div>
-                    )}
-
-                    {variant === 'completed' && homework.xp_earned > 0 && (
-                        <div className="flex items-center gap-1 mt-2 text-sm text-amber-600">
-                            <Star className="w-4 h-4 fill-amber-400" />
-                            <span>+{homework.xp_earned} XP</span>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
-        </Link>
-    )
+    if (diffDays === 0) return "Today"
+    if (diffDays === 1) return "Yesterday"
+    if (diffDays < 7) return `${diffDays} days ago`
+    return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 }
