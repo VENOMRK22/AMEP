@@ -29,8 +29,32 @@ export default async function StartHomeworkPage() {
 
     // Determine the 3 topics for the 60-30-10 rule
 
-    // 1. CURRENT TOPIC: Weakest area or most recently practiced
-    const weakestTopic = masteryData?.find(m => m.current_mastery_score < 70) || masteryData?.[0]
+    // 1. CURRENT TOPIC: Weakest area OR next topic progression
+    let weakestTopic = masteryData?.find(m => m.current_mastery_score < 70)
+
+    // SMART PROGRESSION LOGIC:
+    // If even the "weakest" topic is well-understood (>70%) or if we don't have a weak topic,
+    // we should Advance to the NEXT logical lesson.
+    // This prevents students from getting stuck on the same "mastered" topics.
+
+    let nextLessonToLearn = null
+    const latestPracticed = masteryData?.[masteryData.length - 1] // Assuming ordered by mastery/date
+
+    if (!weakestTopic && latestPracticed && latestPracticed.current_mastery_score >= 70) {
+        // Find the lesson immediately following the latest practiced one
+        const { data: nextLesson } = await supabase
+            .from('lessons')
+            .select('id, name, subjects(name)')
+            .gt('id', latestPracticed.lesson_id) // Simple ID progression for now
+            .eq('subject_id', (latestPracticed.lessons as any)?.subjects?.id) // Keep same subject
+            .order('id', { ascending: true })
+            .limit(1)
+            .single()
+
+        if (nextLesson) {
+            nextLessonToLearn = nextLesson
+        }
+    }
 
     // 2. REVIEW TOPIC: High mastery but not practiced in 14+ days
     const fourteenDaysAgo = new Date()
@@ -70,9 +94,9 @@ export default async function StartHomeworkPage() {
         }
     }
 
-    const currentTopicId = weakestTopic?.lesson_id || fallbackLesson?.id
-    const currentTopicName = (weakestTopic?.lessons as any)?.name || fallbackLesson?.name || "Today's Topic"
-    const currentSubject = (weakestTopic?.lessons as any)?.subjects?.name || (fallbackLesson?.subjects as any)?.name || "General"
+    const currentTopicId = nextLessonToLearn?.id || weakestTopic?.lesson_id || fallbackLesson?.id || masteryData?.[0]?.lesson_id
+    const currentTopicName = nextLessonToLearn?.name || (weakestTopic?.lessons as any)?.name || fallbackLesson?.name || (masteryData?.[0]?.lessons as any)?.name || "Today's Topic"
+    const currentSubject = (nextLessonToLearn?.subjects as any)?.name || (weakestTopic?.lessons as any)?.subjects?.name || (fallbackLesson?.subjects as any)?.name || "General"
 
     return (
         <div className="max-w-xl mx-auto py-12 px-4">
