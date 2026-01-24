@@ -60,11 +60,20 @@ const parentNavItems = [
     { label: 'Settings', icon: Settings, href: '/dashboard/settings' },
 ]
 
+// Admin navigation items
+const adminNavItems = [
+    { label: 'Overview', icon: LayoutDashboard, href: '/dashboard/admin' },
+    { label: 'Users', icon: Users, href: '/dashboard/admin/users' },
+    { label: 'Curriculum', icon: BookOpen, href: '/dashboard/admin/curriculum' },
+    { label: 'Analytics', icon: BarChart, href: '/dashboard/admin/analytics' },
+    { label: 'Settings', icon: Settings, href: '/dashboard/admin/settings' },
+]
+
 export function AppSidebar({ userRole = 'student', isOpen, onClose }: { userRole?: string, isOpen?: boolean, onClose?: () => void }) {
     const pathname = usePathname()
-    let navItems = studentNavItems
-    if (userRole === 'teacher') navItems = teacherNavItems
-    if (userRole === 'parent') navItems = parentNavItems
+    const navItems = userRole === 'admin' ? adminNavItems : 
+                     (userRole === 'teacher' ? teacherNavItems : 
+                     (userRole === 'parent' ? parentNavItems : studentNavItems))
 
     return (
         <>
@@ -105,27 +114,28 @@ export function AppSidebar({ userRole = 'student', isOpen, onClose }: { userRole
 }
 
 function SidebarContent({ pathname, userRole, navItems }: { pathname: string, userRole: string, navItems: typeof studentNavItems }) {
+    const isAdmin = userRole === 'admin'
     const isTeacher = userRole === 'teacher'
-    const isParent = userRole === 'parent'
-
-    const getTheme = () => {
-        // Unified Deep Green Theme overrides role-based colors
-        return {
-            bg: "bg-[#214444]",
-            text: "text-[#EFE8D8]",
-            activeBg: "bg-[#EFE8D8]",
-            activeText: "text-[#214444]",
-            hover: "hover:bg-[#EFE8D8]/10 hover:text-[#EFE8D8]"
-        }
-    }
 
     return (
-        <div className="flex flex-col h-full bg-[#214444] text-[#EFE8D8]">
-            <div className="p-6 border-b border-[#EFE8D8]/10">
-                <h1 className="text-2xl font-bold text-[#EFE8D8]">MASTREE</h1>
-                <span className="text-xs font-medium uppercase tracking-wider text-[#EFE8D8]/60">
-                    {userRole} Portal
-                </span>
+        <div className="flex flex-col h-full">
+            <div className={cn(
+                "p-6 border-b",
+                isAdmin ? "border-red-100 bg-gradient-to-br from-red-50/50 to-transparent" :
+                (isTeacher ? "border-indigo-100 bg-gradient-to-br from-indigo-50/50 to-transparent" : "border-gray-50")
+            )}>
+                <h1 className={cn(
+                    "text-xl font-bold bg-clip-text text-transparent",
+                    isAdmin ? "bg-gradient-to-r from-red-900 to-red-600" :
+                    (isTeacher
+                        ? "bg-gradient-to-r from-indigo-900 to-indigo-600"
+                        : "bg-gradient-to-r from-blue-900 to-blue-600")
+                )}>Quasar</h1>
+                <span className={cn(
+                    "text-xs font-medium uppercase tracking-wider",
+                    isAdmin ? "text-red-400" :
+                    (isTeacher ? "text-indigo-400" : "text-gray-400")
+                )}>{userRole} Portal</span>
             </div>
 
             <div className="flex-1 py-6 px-4 space-y-1 overflow-y-auto">
@@ -136,14 +146,19 @@ function SidebarContent({ pathname, userRole, navItems }: { pathname: string, us
                             <div className={cn(
                                 "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200",
                                 isActive
-                                    ? "bg-[#EFE8D8] text-[#214444] shadow-md"
-                                    : "text-[#EFE8D8]/70 hover:bg-[#EFE8D8]/10 hover:text-[#EFE8D8]"
+                                    ? isAdmin ? "bg-red-50 text-red-900" :
+                                      (isTeacher
+                                        ? "bg-indigo-50 text-indigo-900"
+                                        : "bg-blue-50 text-blue-900")
+                                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+
                             )}>
                                 <item.icon className={cn(
                                     "w-4 h-4",
                                     isActive
-                                        ? "text-[#214444]"
-                                        : "text-[#EFE8D8]/70 group-hover:text-[#EFE8D8]"
+                                        ? isAdmin ? "text-red-600" :
+                                          (isTeacher ? "text-indigo-600" : "text-blue-600")
+                                        : "text-gray-400"
                                 )} />
                                 {item.label}
                             </div>
