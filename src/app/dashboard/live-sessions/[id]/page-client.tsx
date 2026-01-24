@@ -14,6 +14,7 @@ import { useActivityTracker } from '@/hooks/use-activity-tracker'
 import { MagicPollModal } from '@/components/magic-poll/magic-poll-modal'
 import { StudentPollOverlay, type PollQuestion } from '@/components/magic-poll/student-poll-overlay'
 import { TeacherPollResults, type PollVote } from '@/components/magic-poll/teacher-poll-results'
+import { LiveChat } from '@/components/live-session/live-chat'
 
 // Wrapper Component that provides the presence context
 export default function LiveSessionPageClient({
@@ -222,58 +223,52 @@ function LiveSessionContent({
                             onClose={handleClosePollResults}
                         />
                     ) : (
-                        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm flex-1 min-h-[400px] flex flex-col items-center justify-center p-8 text-center relative overflow-hidden group">
-                            <div className="absolute inset-0 bg-grid-indigo-50/50 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))]" />
+                        // If teacher idle -> Collapsed (null)
+                        // If student -> Show placeholder or summary
+                        !isTeacher ? (
+                            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm flex-1 min-h-[400px] flex flex-col items-center justify-center p-8 text-center relative overflow-hidden group">
+                                <div className="absolute inset-0 bg-grid-indigo-50/50 [mask-image:linear-gradient(0deg,white,rgba(255,255,255,0.6))]" />
 
-                            <div className="relative z-10">
-                                <div className="w-20 h-20 bg-indigo-50 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-500">
-                                    <BookOpen className="w-10 h-10 text-indigo-600" />
-                                </div>
-
-                                {pollQuestions.length > 0 && !isTeacher ? (
-                                    // Student Post-Poll Summary View
-                                    <div className="space-y-4 animate-in fade-in zoom-in duration-500">
-                                        <div className="inline-flex items-center gap-2 text-green-600 bg-green-50 px-4 py-2 rounded-full border border-green-200 mb-2">
-                                            <CheckCircle className="w-4 h-4" />
-                                            <span className="font-medium">Quiz Completed</span>
-                                        </div>
-                                        <h3 className="text-2xl font-bold text-gray-900">Great Effort!</h3>
-                                        <p className="text-gray-500 max-w-sm mx-auto">
-                                            You've submitted your answers. Keep your eyes on the board for the results!
-                                        </p>
-                                        <div className="grid grid-cols-2 gap-4 mt-6 max-w-xs mx-auto text-left">
-                                            <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-                                                <div className="text-xs text-gray-400 uppercase tracking-wider mb-1">Questions</div>
-                                                <div className="text-2xl font-bold text-gray-900">{pollQuestions.length}</div>
-                                            </div>
-                                            <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-                                                <div className="text-xs text-gray-400 uppercase tracking-wider mb-1">Status</div>
-                                                <div className="text-2xl font-bold text-green-600">Sent</div>
-                                            </div>
-                                        </div>
+                                <div className="relative z-10">
+                                    <div className="w-20 h-20 bg-indigo-50 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-500">
+                                        <BookOpen className="w-10 h-10 text-indigo-600" />
                                     </div>
-                                ) : (
-                                    // Standard Placeholder
-                                    <>
-                                        <h3 className="text-xl font-bold text-gray-900 mb-2">
-                                            {isTeacher ? "Interactive Board" : "Pay Attention"}
-                                        </h3>
-                                        <p className="text-gray-500 max-w-sm mx-auto mb-6">
-                                            {isTeacher
-                                                ? "Tools for polls, quizzes, and random pickers will appear here."
-                                                : "Keep this tab open. Your teacher will launch activities here shortly."}
-                                        </p>
 
-                                        {!isTeacher && (
-                                            <div className="inline-flex items-center gap-2 text-sm text-gray-400 bg-gray-50 px-4 py-2 rounded-full border border-gray-200">
-                                                <Clock className="w-4 h-4" />
-                                                Waiting for activity...
+                                    {pollQuestions.length > 0 ? (
+                                        // Student Post-Poll Summary View
+                                        <div className="space-y-4 animate-in fade-in zoom-in duration-500">
+                                            <div className="inline-flex items-center gap-2 text-green-600 bg-green-50 px-4 py-2 rounded-full border border-green-200 mb-2">
+                                                <CheckCircle className="w-4 h-4" />
+                                                <span className="font-medium">Quiz Completed</span>
                                             </div>
-                                        )}
-                                    </>
-                                )}
+                                            <h3 className="text-2xl font-bold text-gray-900">Great Effort!</h3>
+                                            <p className="text-gray-500 max-w-sm mx-auto">
+                                                You've submitted your answers. Keep your eyes on the board for the results!
+                                            </p>
+                                        </div>
+                                    ) : (
+                                        // Standard Student Placeholder
+                                        <>
+                                            <h3 className="text-xl font-bold text-gray-900 mb-2">
+                                                Pay Attention
+                                            </h3>
+                                            <p className="text-gray-500 max-w-sm mx-auto mb-6">
+                                                Keep this tab open. Your teacher will launch activities here shortly.
+                                            </p>
+
+                                            <div className="flex flex-col items-center">
+                                                <div className="inline-flex items-center gap-2 text-sm text-gray-400 bg-gray-50 px-4 py-2 rounded-full border border-gray-200 mb-2">
+                                                    <Clock className="w-4 h-4" />
+                                                    Waiting for activity...
+                                                </div>
+
+                                                <StudentPulseControls sessionId={session.id} embedded={true} />
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
                             </div>
-                        </div>
+                        ) : null
                     )}
                 </div>
 
@@ -296,36 +291,35 @@ function LiveSessionContent({
                         </div>
                     </div>
 
-                    {/* Chat Placeholder (Simplified) */}
-                    <div className="bg-white rounded-2xl border border-gray-200 flex-1 shadow-sm overflow-hidden flex flex-col min-h-[300px]">
-                        <div className="p-4 border-b border-gray-100 bg-gray-50">
-                            <h3 className="text-sm font-semibold text-gray-900">Live Chat</h3>
-                        </div>
-                        <div className="flex-1 p-4 bg-gray-50/50">
-                            <div className="text-center text-sm text-gray-400 mt-10">
-                                Chat is quiet...
-                            </div>
-                        </div>
+                    {/* Live Chat */}
+                    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden flex flex-col h-[600px]">
+                        <LiveChat
+                            sessionId={session.id}
+                            channel={channel}
+                            userId={user.id}
+                            isTeacher={isTeacher}
+                        />
                     </div>
                 </div>
             </main>
 
-            {/* Student Floating Controls */}
-            {!isTeacher && <StudentPulseControls sessionId={session.id} />}
+            {/* Student Floating Controls - REMOVED (Moved to Main Stage) */}
 
             {/* Student Poll Block Overlay */}
-            {!isTeacher && (
-                <StudentPollOverlay
-                    isOpen={isPollOpen}
-                    questions={pollQuestions}
-                    channel={channel}
-                    onComplete={() => {
-                        setIsPollOpen(false)
-                        toast.success("Quiz Completed! Great job.")
-                    }}
-                    studentName={user.user_metadata?.full_name || 'Student'}
-                />
-            )}
-        </div>
+            {
+                !isTeacher && (
+                    <StudentPollOverlay
+                        isOpen={isPollOpen}
+                        questions={pollQuestions}
+                        channel={channel}
+                        onComplete={() => {
+                            setIsPollOpen(false)
+                            toast.success("Quiz Completed! Great job.")
+                        }}
+                        studentName={user.user_metadata?.full_name || 'Student'}
+                    />
+                )
+            }
+        </div >
     )
 }

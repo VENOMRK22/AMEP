@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
 import { RealtimeChannel } from '@supabase/supabase-js'
-import { updateSentiment, sendHeartbeat } from '@/app/dashboard/live-sessions/actions'
+import { sendHeartbeat } from '@/app/dashboard/live-sessions/actions'
 
 // PART 1: Strict Implementation of "Student Watchdog"
 export type PresenceStatus = 'ONLINE' | 'IDLE' | 'AWAY'
@@ -85,10 +85,8 @@ export function useActivityTracker({ channel, userId, fullName, sessionId }: Use
         // 1. Sync to Presence (throttled)
         trackPresence(newStatus)
 
-        // 2. Legacy Pulse DB Updates (Keep this to not break the Speedometer)
+        // 2. Legacy Pulse DB Updates 
         try {
-            const legacyColor = getLegacyColor(newStatus)
-
             // SPECIAL HANDLING FOR "AWAY" (Minimize) - Keepalive Fetch
             if (newStatus === 'AWAY') {
                 await fetch('/api/live-session/signal', {
@@ -104,27 +102,14 @@ export function useActivityTracker({ channel, userId, fullName, sessionId }: Use
                 return
             }
 
-            // Standard DB Updates for ONLINE/IDLE
-            const promises = []
-
-            // If IDLE, update sentiment to Yellow (as per existing logic preference)
-            // If coming back ONLINE, we generally don't force 'green' sentiment unless we want to reset it?
-            // Existing logic: "If (status !== 'green') setStatus('green')" -> implies we *do* reset sentiment?
-            // Let's stick to safe side: Only update sentiment if it's a major state change?
-            // Actually, `updateSentiment` updates the DB 'sentiment' column.
-            // If I go IDLE -> Yellow. If I wake up -> Green.
-            // Yes, let's sync strictly.
-            promises.push(updateSentiment(sessionId, legacyColor as any))
-
             // Heartbeat Logic
             // We know it is focused here because we returned early if AWAY
             const isFocused = true
-            promises.push(sendHeartbeat(sessionId, isFocused))
-
-            await Promise.all(promises)
+            await sendHeartbeat(sessionId, isFocused)
         } catch (err) {
             console.error('Failed to sync Pulse DB', err)
         }
+
 
     }, [trackPresence, sessionId])
 

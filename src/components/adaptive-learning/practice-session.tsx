@@ -30,6 +30,7 @@ interface PracticeSessionProps {
 export function PracticeSession({ studentId, lessonId, initialQuestion, initialMastery }: PracticeSessionProps) {
     // State Machine: 'QUESTION' | 'FEEDBACK' | 'FETCHING' | 'REMEDIATION'
     const [gameState, setGameState] = useState<'QUESTION' | 'FEEDBACK' | 'FETCHING'>(initialQuestion ? 'QUESTION' : 'FETCHING')
+    const [isCheating, setIsCheating] = useState(false)
 
     const [currentQuestion, setCurrentQuestion] = useState<Question | null>(initialQuestion)
     const [selectedOption, setSelectedOption] = useState<string | null>(null)
@@ -41,6 +42,25 @@ export function PracticeSession({ studentId, lessonId, initialQuestion, initialM
     const [questionHistory, setQuestionHistory] = useState<string[]>(
         initialQuestion ? [initialQuestion.content] : []
     )
+
+    // Anti-Cheat: Tab Switching Detection
+    useEffect(() => {
+        const handleVisibilityChange = () => {
+            if (document.hidden) {
+                setIsCheating(true)
+            }
+        }
+
+        document.addEventListener("visibilitychange", handleVisibilityChange)
+        return () => {
+            document.removeEventListener("visibilitychange", handleVisibilityChange)
+        }
+    }, [])
+
+    // prevent copy/paste context handlers
+    const preventCopy = (e: React.SyntheticEvent) => {
+        e.preventDefault()
+    }
 
     // Auto-fetch if no initial question provided
     useEffect(() => {
@@ -115,8 +135,40 @@ export function PracticeSession({ studentId, lessonId, initialQuestion, initialM
         return <div className="p-8 text-center text-gray-500">No questions available.</div>
     }
 
+    if (isCheating) {
+        return (
+            <div className="fixed inset-0 z-50 bg-white/95 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center">
+                <div className="bg-white p-8 rounded-2xl shadow-xl border-2 border-red-100 max-w-md w-full space-y-6 animate-in zoom-in duration-300">
+                    <div className="mx-auto w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
+                        <AlertCircle className="w-8 h-8 text-red-600" />
+                    </div>
+                    <div className="space-y-2">
+                        <h2 className="text-2xl font-bold text-gray-900">Session Paused</h2>
+                        <p className="text-gray-600">
+                            We detected that you switched tabs or minimized the window.
+                            To maintain academic integrity, your current question has been discarded.
+                        </p>
+                    </div>
+                    <Button
+                        onClick={() => window.location.reload()}
+                        className="w-full bg-red-600 hover:bg-red-700 text-white"
+                        size="lg"
+                    >
+                        Resumse Session (New Question)
+                    </Button>
+                </div>
+            </div>
+        )
+    }
+
     return (
-        <div className="max-w-3xl mx-auto p-4 space-y-6">
+        <div
+            className="max-w-3xl mx-auto p-4 space-y-6 select-none"
+            onContextMenu={preventCopy}
+            onCopy={preventCopy}
+            onCut={preventCopy}
+            onPaste={preventCopy}
+        >
 
             {/* Header: Mastery Gauge */}
             <div className="space-y-2">

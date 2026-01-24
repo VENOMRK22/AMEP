@@ -235,6 +235,7 @@ export async function getProjectDetails(projectId: string) {
 export async function getTeamTasks(teamId: string): Promise<TeamTask[]> {
     const supabase = await createClient()
 
+    // 1. Fetch existing tasks
     const { data: tasks, error } = await supabase
         .from('team_tasks')
         .select(`
@@ -245,9 +246,77 @@ export async function getTeamTasks(teamId: string): Promise<TeamTask[]> {
         .eq('team_id', teamId)
         .order('created_at', { ascending: false })
 
-    if (error || !tasks) return []
+    if (error) return []
 
-    return tasks.map((t: any) => ({
+    // 2. CHECK IF EMPTY: If so, seed from Milestones
+    if (!tasks || tasks.length === 0) {
+        console.log(`[getTeamTasks] No tasks found for Team ${teamId}. Checking for milestones to seed...`)
+
+        // A. Get Project ID from Team
+        const { data: teamData } = await supabase
+            .from('project_teams')
+            .select('project_id')
+            .eq('id', teamId)
+            .single()
+
+        if (teamData?.project_id) {
+            // B. Get Milestones
+            const { data: milestones } = await supabase
+                .from('project_milestones')
+                .select('*')
+                .eq('project_id', teamData.project_id)
+                .order('week_number', { ascending: true })
+
+            if (milestones && milestones.length > 0) {
+                console.log(`[getTeamTasks] Found ${milestones.length} milestones. Seeding tasks...`)
+
+                // C. Prepare Tasks
+                const { data: { user } } = await supabase.auth.getUser() // Needed for created_by
+
+                const newTasks = milestones.map((m: any) => ({
+                    team_id: teamId,
+                    milestone_id: m.id,
+                    title: m.title, // Use Milestone Title as Task Title
+                    description: m.description, // Use Milestone Description
+                    status: 'todo',
+                    priority: 'medium',
+                    created_by: user?.id || null // Audit who triggered the seed
+                }))
+
+                // D. Insert Tasks
+                const { data: insertedTasks, error: seedError } = await supabase
+                    .from('team_tasks')
+                    .insert(newTasks)
+                    .select(`
+                        *,
+                        profiles:profiles!assigned_to(full_name),
+                        project_milestones(title)
+                    `)
+                    .order('created_at', { ascending: false })
+
+                if (!seedError && insertedTasks) {
+                    console.log(`[getTeamTasks] Successfully seeded ${insertedTasks.length} tasks.`)
+                    // Map to return type
+                    return insertedTasks.map((t: any) => ({
+                        id: t.id,
+                        title: t.title,
+                        description: t.description,
+                        status: t.status,
+                        priority: t.priority,
+                        assigned_to: t.assigned_to,
+                        assigned_to_name: t.profiles?.full_name,
+                        milestone_title: t.project_milestones?.title,
+                        created_at: t.created_at
+                    }))
+                } else {
+                    console.error("[getTeamTasks] Seeding failed:", seedError)
+                }
+            }
+        }
+    }
+
+    // Return existing tasks if no seeding happened
+    return (tasks || []).map((t: any) => ({
         id: t.id,
         title: t.title,
         description: t.description,

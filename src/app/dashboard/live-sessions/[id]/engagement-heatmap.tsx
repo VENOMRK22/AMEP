@@ -111,15 +111,7 @@ export function EngagementHeatmap({ channel }: EngagementHeatmapProps) {
         return `${seconds}s`
     }
 
-    if (students.length === 0) {
-        return (
-            <div className="text-center py-10 bg-gray-50 rounded-xl border border-gray-100 mb-6">
-                <User className="w-10 h-10 text-gray-300 mx-auto mb-3" />
-                <h3 className="text-sm font-medium text-gray-900">Waiting for students...</h3>
-                <p className="text-xs text-gray-500">No one is currently connected.</p>
-            </div>
-        )
-    }
+
 
     return (
         <Card className="bg-white border-gray-200 p-6 mb-6">

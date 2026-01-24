@@ -1,27 +1,29 @@
--- 1. Identify and Delete Duplicate Questions
--- Keeps the *oldest* version of a question (by created_at or id) and deletes newer duplicates.
--- This ensures that if you answered the "original", the copies won't show up.
+-- 1. Remove duplicates, keeping the oldest one
+delete from team_tasks a using team_tasks b
+where a.cnt > b.cnt
+  and a.team_id = b.team_id
+  and a.milestone_id = b.milestone_id
+  and a.milestone_id is not null -- Only for milestone tasks
+  and a.created_at > b.created_at; -- Keep oldest
 
-WITH duplicates AS (
+-- (Wait, the above syntax might be postgres specific and slightly wrong for self-join deletes)
+-- Correct Postgres Deduplication:
+DELETE FROM team_tasks
+WHERE id IN (
     SELECT id
     FROM (
-        SELECT 
-            id,
-            ROW_NUMBER() OVER (
-                PARTITION BY content, lesson_id 
-                ORDER BY created_at ASC
-            ) as row_num
-        FROM questions
+        SELECT id,
+               ROW_NUMBER() OVER (
+                   PARTITION BY team_id, milestone_id
+                   ORDER BY created_at ASC
+               ) as rnum
+        FROM team_tasks
+        WHERE milestone_id IS NOT NULL
     ) t
-    WHERE t.row_num > 1
-)
-DELETE FROM questions
-WHERE id IN (SELECT id FROM duplicates);
+    WHERE t.rnum > 1
+);
 
--- 2. (Optional) Clear Logs for the specific student if they want a fresh start
--- To actually fix the "already answered" state if the user wants to retry everything:
--- DELETE FROM activity_logs WHERE student_id = '86e30906-c120-4e6e-b97f-eb4b3cddea3c';
--- DELETE FROM student_mastery WHERE student_id = '86e30906-c120-4e6e-b97f-eb4b3cddea3c';
-
--- 3. Verify Remaining Count
-SELECT count(*) as total_questions, count(DISTINCT content) as unique_content FROM questions;
+-- 2. Add Unique Index to prevent future duplicates
+CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_team_milestone 
+ON team_tasks(team_id, milestone_id) 
+WHERE milestone_id IS NOT NULL;

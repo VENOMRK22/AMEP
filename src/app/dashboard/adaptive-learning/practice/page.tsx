@@ -6,6 +6,8 @@ import Link from "next/link"
 import { ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
+export const dynamic = 'force-dynamic'
+
 interface PageProps {
     searchParams: {
         lessonId?: string
@@ -35,7 +37,7 @@ export default async function PracticePage({ searchParams }: any) {
     const result = await getNextQuestion(user.id, lessonId)
 
     if (result.status === 'OK') {
-        initialQuestion = result.question
+        initialQuestion = result.question || null
         initialMastery = result.masteryScore || 0
     } else {
         console.error("Failed to fetch initial question:", result.message)
