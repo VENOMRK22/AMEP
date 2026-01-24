@@ -1,8 +1,9 @@
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { BookOpen, Clock, Users, Calendar, TrendingUp, ClipboardList, Video } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { BookOpen, Clock, Users, Calendar, TrendingUp, ClipboardList, Video, PlayCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { ActiveSessionAlert } from './live-session-components'
 
 export default async function DashboardPage() {
     const supabase = await createClient()
@@ -21,15 +22,68 @@ export default async function DashboardPage() {
     const isTeacher = profile?.role === 'teacher'
 
     if (isTeacher) {
-        return <TeacherDashboard profile={profile} />
+        // Fetch classes created by this teacher
+        const { data: classes } = await supabase
+            .from('classes')
+            .select('id, name, standard, medium')
+            .eq('created_by', user.id)
+
+        return <TeacherDashboard profile={profile} classes={classes || []} />
     }
 
-    return <StudentDashboard profile={profile} />
+    // For student, check for active sessions in their enrolled classes
+    const { data: enrollments } = await supabase
+        .from('class_members')
+        .select('class_id')
+        .eq('user_id', user.id)
+        .eq('status', 'active')
+
+    let activeSession = null
+    if (enrollments && enrollments.length > 0) {
+        const classIds = enrollments.map(e => e.class_id)
+        console.log('[Student Dashboard] Enrolled class IDs:', classIds)
+
+        const { data: session, error } = await supabase
+            .from('live_sessions')
+            .select(`
+                id,
+                subject,
+                class:classes(name)
+            `)
+            .in('class_id', classIds)
+            .eq('status', 'active')
+            .limit(1)
+            .maybeSingle() // Use maybeSingle instead of single to avoid error when no session found
+
+        if (error) {
+            console.error('[Student Dashboard] Error fetching session:', error)
+        }
+
+        if (session) {
+            console.log('[Student Dashboard] Found active session:', session)
+            activeSession = session
+        } else {
+            console.log('[Student Dashboard] No active sessions found')
+        }
+    } else {
+        console.log('[Student Dashboard] No enrollments found for user')
+    }
+
+    return <StudentDashboard profile={profile} activeSession={activeSession} />
 }
 
-function StudentDashboard({ profile }: { profile: any }) {
+function StudentDashboard({ profile, activeSession }: { profile: any, activeSession: any }) {
     return (
         <div className="space-y-8">
+            {/* Active Live Session Alert */}
+            {activeSession && (
+                <ActiveSessionAlert
+                    subject={activeSession.subject}
+                    className={activeSession.class.name}
+                    sessionId={activeSession.id}
+                />
+            )}
+
             {/* Welcome Banner */}
             <div className="bg-gradient-to-r from-blue-900 to-indigo-900 rounded-2xl p-8 text-white shadow-xl relative overflow-hidden">
                 <div className="relative z-10">
@@ -86,9 +140,9 @@ function StudentDashboard({ profile }: { profile: any }) {
     )
 }
 
-function TeacherDashboard({ profile }: { profile: any }) {
-    const subjects = profile?.teaching_subjects || []
-    const classes = profile?.teaching_standards || []
+function TeacherDashboard({ profile, classes }: { profile: any, classes: any[] }) {
+    // const subjects = profile?.teaching_subjects || []
+    // const classNames = profile?.teaching_standards || [] // using real classes now
 
     return (
         <div className="space-y-8">
@@ -101,20 +155,38 @@ function TeacherDashboard({ profile }: { profile: any }) {
                     </p>
                     <div className="flex gap-2 mt-4">
                         {classes.length > 0 ? (
-                            classes.slice(0, 3).map((cls: string) => (
-                                <span key={cls} className="px-3 py-1 bg-white/10 rounded-full text-sm font-medium">
-                                    {cls}
+                            classes.slice(0, 3).map((cls: any) => (
+                                <span key={cls.id} className="px-3 py-1 bg-white/10 rounded-full text-sm font-medium">
+                                    {cls.name}
                                 </span>
                             ))
                         ) : (
-                             <span className="px-3 py-1 bg-white/5 rounded-full text-sm font-medium italic opacity-70">
-                                No classes assigned
+                            <span className="px-3 py-1 bg-white/5 rounded-full text-sm font-medium italic opacity-70">
+                                No classes created yet
                             </span>
                         )}
                     </div>
                 </div>
                 <div className="absolute right-0 top-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
                 <div className="absolute right-20 bottom-0 w-32 h-32 bg-purple-500/20 rounded-full blur-2xl translate-y-1/2" />
+            </div>
+
+            {/* Live Session Starter Link */}
+            <div className="bg-gradient-to-r from-red-50 to-orange-50 rounded-xl border border-red-100 p-6 flex items-center justify-between shadow-sm">
+                <div className="flex items-center gap-4">
+                    <div className="p-3 bg-red-100 rounded-full">
+                        <Video className="w-6 h-6 text-red-600" />
+                    </div>
+                    <div>
+                        <h2 className="text-lg font-semibold text-gray-900">Live Classroom</h2>
+                        <p className="text-sm text-gray-500">Video conferencing for your classes</p>
+                    </div>
+                </div>
+                <a href="/dashboard/live-sessions">
+                    <Button className="bg-red-600 hover:bg-red-700 text-white">
+                        Manage Sessions &rarr;
+                    </Button>
+                </a>
             </div>
 
             {/* Teacher Stats Grid */}
@@ -169,15 +241,6 @@ function TeacherDashboard({ profile }: { profile: any }) {
                     icon={TrendingUp}
                     href="/dashboard/reports"
                 />
-            </div>
-
-            {/* Content Area Placeholder */}
-            <div className="bg-white rounded-xl border border-gray-100 h-64 flex flex-col items-center justify-center text-gray-400 p-6 text-center">
-                 <div className="bg-gray-50 p-4 rounded-full mb-4">
-                    <Calendar className="w-8 h-8 text-gray-300" />
-                </div>
-                <p className="text-lg font-medium text-gray-500">No scheduled classes</p>
-                <p className="text-sm">Your daily schedule and recent activity will appear here.</p>
             </div>
         </div>
     )
