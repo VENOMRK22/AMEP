@@ -4,6 +4,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { BookOpen, Clock, Users, Calendar, TrendingUp, ClipboardList, Video, PlayCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ActiveSessionAlert } from './live-session-components'
+import { SubjectMasteryCard } from '@/components/dashboard/subject-mastery-card'
+import { AttendanceView } from './attendance/attendance-view'
 
 export default async function DashboardPage() {
     const supabase = await createClient()
@@ -33,21 +35,146 @@ export default async function DashboardPage() {
     }
 
     if (isParent) {
-        // Fetch linked students
-        const { data: links } = await supabase
+        // 1. Fetch Links with Debug Logging
+        console.log(`[ParentDashboard] Fetching links for parent: ${user.id}`)
+        const { data: links, error: linkError } = await supabase
             .from('parent_student_links')
-            .select(`
-                student_id,
-                student:profiles!student_id(*)
-            `)
+            .select('student_id')
             .eq('parent_id', user.id)
 
-        const students = links?.map((l: any) => l.student) || []
+        if (linkError) {
+            console.error('[ParentDashboard] Link Fetch Error:', linkError)
+        } else {
+            console.log(`[ParentDashboard] Found ${links?.length || 0} links.`)
+        }
+
+        const students: any[] = []
+
+        // 2. Fetch Details for Each Student (Iterative for safety/debug)
+        if (links && links.length > 0) {
+            for (const link of links) {
+                const { data: studentProfile } = await supabase
+                    .from('profiles')
+                    .select('*')
+                    .eq('id', link.student_id)
+                    .single()
+
+                if (studentProfile) {
+                    // A. Attendance Stats
+                    const { count: presentCount } = await supabase
+                        .from('attendance_records')
+                        .select('*', { count: 'exact', head: true })
+                        .eq('student_id', link.student_id)
+                        .eq('status', 'PRESENT')
+
+                    const { count: totalSessions } = await supabase
+                        .from('attendance_records')
+                        .select('*', { count: 'exact', head: true })
+                        .eq('student_id', link.student_id)
+
+                    const attendancePct = totalSessions ? Math.round((presentCount || 0) / totalSessions * 100) : 0
+
+                    // B. Mastery Score (Average & Subject Breakdown)
+                    const { data: masteryData } = await supabase
+                        .from('student_mastery')
+                        .select(`
+                            mastery_score,
+                            lessons (
+                                subjects (
+                                    name
+                                )
+                            )
+                        `)
+                        .eq('student_id', link.student_id)
+
+                    let avgMastery = 0
+                    const subjectScores: Record<string, { total: number, count: number }> = {}
+
+                    if (masteryData && masteryData.length > 0) {
+                        const totalScore = masteryData.reduce((sum, item) => sum + (Number(item.mastery_score) || 0), 0)
+                        avgMastery = Math.round(totalScore / masteryData.length)
+
+                        // Aggregate per subject
+                        masteryData.forEach((item: any) => {
+                            const subjectName = item.lessons?.subjects?.name || 'General'
+                            if (!subjectScores[subjectName]) {
+                                subjectScores[subjectName] = { total: 0, count: 0 }
+                            }
+                            subjectScores[subjectName].total += Number(item.mastery_score) || 0
+                            subjectScores[subjectName].count += 1
+                        })
+                    }
+
+                    function getSubjectColor(subject: string) {
+                        const lower = subject.toLowerCase()
+                        if (lower.includes('math') || lower.includes('गणित')) return '#f59e0b'
+                        if (lower.includes('science') || lower.includes('विज्ञान')) return '#3b82f6'
+                        if (lower.includes('english')) return '#10b981'
+                        if (lower.includes('history') || lower.includes('इतिहास')) return '#f97316'
+                        if (lower.includes('geography') || lower.includes('भूगोल')) return '#8b5cf6'
+                        return '#6b7280'
+                    }
+
+                    const subjectMasteryList = Object.entries(subjectScores).map(([name, data]) => ({
+                        subject: name,
+                        score: Math.round(data.total / data.count),
+                        color: getSubjectColor(name)
+                    }))
+
+                    // C. Homework Streak
+                    const { data: streakData } = await supabase
+                        .from('student_streaks')
+                        .select('current_streak')
+                        .eq('student_id', link.student_id)
+                        .maybeSingle()
+
+                    // D. Pending Homework
+                    const { count: pendingHomework } = await supabase
+                        .from('homework_sets')
+                        .select('*', { count: 'exact', head: true })
+                        .eq('student_id', link.student_id)
+                        .eq('status', 'pending')
+
+                    // E. Attendance Records (History)
+                    const { data: attendanceRecords } = await supabase
+                        .from('attendance_records')
+                        .select(`
+                            *,
+                            live_sessions (
+                                id,
+                                subject,
+                                created_at,
+                                class_id
+                            )
+                        `)
+                        .eq('student_id', link.student_id)
+                        .order('date', { ascending: false })
+                        .limit(5) // Show recent 5 for overview, or all? User said "lec data same as student", let's give 5-10 or all. Let's do 10.
+
+                    students.push({
+                        ...studentProfile,
+                        stats: {
+                            attendance: attendancePct,
+                            mastery: avgMastery,
+                            streak: streakData?.current_streak || 0,
+                            pendingHomework: pendingHomework || 0,
+                            subjectMastery: subjectMasteryList,
+                            attendanceHistory: attendanceRecords || []
+                        }
+                    })
+                }
+            }
+        }
+
         return <ParentDashboard profile={profile} students={students} />
     }
 
-    // For student, check for active sessions in their enrolled classes
+    // ... existing Student Dashboard logic ...
+    // For student, check for active sessions (unchanged)
     const { data: enrollments } = await supabase
+        // ...
+        // (Ensure the rest of the function remains valid or is re-included if needed by the edit range)
+
         .from('class_members')
         .select('class_id')
         .eq('user_id', user.id)
@@ -261,79 +388,103 @@ function TeacherDashboard({ profile, classes }: { profile: any, classes: any[] }
     )
 }
 
+// Import server action (needs to be at top of file or passed down, but we ca use a client component wrapper or form action)
+import { linkStudent } from './parent-actions'
+
 function ParentDashboard({ profile, students }: { profile: any, students: any[] }) {
     return (
         <div className="space-y-8">
-            {/* Welcome Banner - Parent themed */}
+            {/* Welcome Banner */}
             <div className="bg-gradient-to-r from-emerald-900 to-teal-900 rounded-2xl p-8 text-white shadow-xl relative overflow-hidden">
                 <div className="relative z-10">
                     <h1 className="text-3xl font-bold mb-2">Welcome, {profile?.full_name?.split(' ')[0]}!</h1>
                     <p className="text-emerald-100 max-w-xl">
-                        Track your child's progress and stay updated with their learning journey.
+                        Track your child's progress, attendance, and mastery levels in real-time.
                     </p>
                 </div>
-                <div className="absolute right-0 top-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-                <div className="absolute right-20 bottom-0 w-32 h-32 bg-teal-500/20 rounded-full blur-2xl translate-y-1/2" />
+                {/* ... existing decoration ... */}
             </div>
+
+            {/* Manual Link Form (Visible if no students, or always visible at bottom/settings in future) */}
+            {students.length === 0 && (
+                <div className="bg-amber-50 border border-amber-200 rounded-xl p-6">
+                    <h3 className="text-lg font-semibold text-amber-900 mb-2">Link Your Child</h3>
+                    <p className="text-amber-800 mb-4 text-sm">
+                        If you haven't linked your child yet, enter their "Parent Connection Code" below.
+                        <br /><span className="text-xs opacity-75">(Found in their Student Profile)</span>
+                    </p>
+                    <form action={linkStudent} className="flex gap-4 max-w-md">
+                        <input
+                            name="code"
+                            type="text"
+                            placeholder="Enter 6-char Code"
+                            className="flex-1 rounded-lg border-amber-300 focus:ring-amber-500 uppercase font-mono p-2"
+                            required
+                        />
+                        <Button type="submit" className="bg-amber-700 hover:bg-amber-800 text-white">
+                            Link Student
+                        </Button>
+                    </form>
+                </div>
+            )}
 
             {/* Linked Students Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {students.length > 0 ? (
-                    students.map((student) => (
-                        <Card key={student.id} className="border-emerald-100 hover:shadow-md transition-all group">
-                            <CardHeader className="flex flex-row items-center gap-4 pb-2">
-                                <div className="h-12 w-12 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-lg group-hover:scale-110 transition-transform">
-                                    {student.full_name?.charAt(0) || 'S'}
-                                </div>
-                                <div>
-                                    <CardTitle className="text-lg">{student.full_name}</CardTitle>
-                                    <CardDescription className="text-xs">Student</CardDescription>
-                                </div>
-                            </CardHeader>
-                            <CardContent>
-                                <div className="space-y-2 mt-2">
-                                    <div className="text-sm flex justify-between">
-                                        <span className="text-gray-500">Attendance</span>
-                                        <span className="font-medium text-gray-900">--%</span>
-                                    </div>
-                                    <div className="text-sm flex justify-between">
-                                        <span className="text-gray-500">Assignments</span>
-                                        <span className="font-medium text-gray-900">--</span>
-                                    </div>
-                                    <Button size="sm" variant="outline" className="w-full mt-4 border-emerald-200 text-emerald-700 hover:bg-emerald-50">
-                                        View Details
-                                    </Button>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    ))
-                ) : (
-                    <Card className="border-dashed border-2 border-gray-200 bg-gray-50/50 flex flex-col items-center justify-center p-8 text-center h-64 col-span-full">
-                        <Users className="w-12 h-12 text-gray-300 mb-4" />
-                        <h3 className="text-lg font-medium text-gray-900">No Students Linked</h3>
-                        <p className="text-sm text-gray-500 mb-4 max-w-sm">
-                            Ask your child for their "Parent Connection Code" found in their profile, then use it to link them.
-                        </p>
-                        {/* In MVP, linking happens at signup. We might need a 'Link New Student' feature in settings later. */}
-                    </Card>
-                )}
-            </div>
+            <div className="grid grid-cols-1 gap-8">
+                {students.map((student) => (
+                    <div key={student.id} className="space-y-4">
+                        <div className="flex items-center gap-3">
+                            <div className="h-10 w-10 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-700 font-bold text-lg">
+                                {student.full_name?.charAt(0) || 'S'}
+                            </div>
+                            <h2 className="text-2xl font-bold text-gray-800">{student.full_name}</h2>
+                        </div>
 
-            {/* Parent Stats Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <StatsCard
-                    title="Total Children"
-                    value={students.length}
-                    icon={Users}
-                    color="emerald"
-                />
-                <StatsCard
-                    title="School Notifications"
-                    value="0"
-                    icon={BookOpen}
-                    subtext="No new alerts"
-                    color="emerald"
-                />
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <StatsCard
+                                title="Attendance"
+                                value={`${student.stats?.attendance || 0}%`}
+                                icon={Calendar}
+                                subtext="Present"
+                                color="emerald"
+                            />
+                            <StatsCard
+                                title="Avg. Mastery"
+                                value={`${student.stats?.mastery || 0}%`}
+                                icon={TrendingUp}
+                                subtext="Adaptive Score"
+                                color="emerald"
+                            />
+                            <StatsCard
+                                title="Homework Streak"
+                                value={student.stats?.streak || 0}
+                                icon={TrendingUp} // Fire icon would be better if available
+                                subtext="Days in a row"
+                                color="emerald"
+                            />
+                            <StatsCard
+                                title="Pending Tasks"
+                                value={student.stats?.pendingHomework || 0}
+                                icon={ClipboardList}
+                                subtext="Due Soon"
+                                color="emerald"
+                            />
+                        </div>
+
+                        {/* Subject Mastery Breakdown */}
+                        <div className="mt-6">
+                            <SubjectMasteryCard scores={student.stats?.subjectMastery || []} />
+                        </div>
+
+                        {/* Recent Attendance / Lecture Data */}
+                        <div className="mt-8">
+                            <h3 className="text-lg font-semibold text-gray-700 mb-4 flex items-center gap-2">
+                                <Calendar className="w-5 h-5" />
+                                Recent Lecture Attendance
+                            </h3>
+                            <AttendanceView initialRecords={student.stats?.attendanceHistory || []} />
+                        </div>
+                    </div>
+                ))}
             </div>
         </div>
     )

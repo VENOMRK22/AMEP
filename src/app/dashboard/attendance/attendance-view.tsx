@@ -3,13 +3,61 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Calendar, Clock, CheckCircle, XCircle, AlertCircle } from 'lucide-react'
+import { createClient } from '@/lib/supabase/client'
+import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 
 export function AttendanceView({ initialRecords }: { initialRecords: any[] }) {
+    const [records, setRecords] = useState(initialRecords)
+    const supabase = createClient()
+    const router = useRouter()
+
+    useEffect(() => {
+        setRecords(initialRecords)
+    }, [initialRecords])
+
+    // Realtime Subscription
+    useEffect(() => {
+        const channel = supabase
+            .channel('attendance_updates')
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'attendance_records'
+                },
+                (payload) => {
+                    // Simple approach: Refresh the server component data
+                    router.refresh()
+                }
+            )
+            .subscribe()
+
+        return () => {
+            supabase.removeChannel(channel)
+        }
+    }, [supabase, router])
 
     // Stats
-    const total = initialRecords.length
-    const present = initialRecords.filter(r => r.status === 'PRESENT').filter(r => r.status === 'PRESENT').length
+    const total = records.length
+    const present = records.filter(r => r.status === 'PRESENT').length
     const percentage = total > 0 ? Math.round((present / total) * 100) : 100
+
+    // Group by Date
+    const groupedRecords = records.reduce((acc, record) => {
+        const date = new Date(record.live_sessions?.created_at || record.date).toLocaleDateString(undefined, {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+        })
+        if (!acc[date]) {
+            acc[date] = []
+        }
+        acc[date].push(record)
+        return acc
+    }, {} as Record<string, typeof records>)
 
     return (
         <div className="space-y-6">
@@ -27,12 +75,11 @@ export function AttendanceView({ initialRecords }: { initialRecords: any[] }) {
                         </p>
                     </CardContent>
                 </Card>
-                {/* Add more stats if needed */}
             </div>
 
-            {/* List View */}
-            <div className="grid gap-4">
-                {initialRecords.length === 0 ? (
+            {/* Grouped List View */}
+            <div className="space-y-4">
+                {records.length === 0 ? (
                     <div className="text-center py-12 bg-gray-50 rounded-xl border border-dashed border-gray-200">
                         <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
                             <Clock className="w-6 h-6 text-gray-400" />
@@ -41,41 +88,58 @@ export function AttendanceView({ initialRecords }: { initialRecords: any[] }) {
                         <p className="text-gray-500">Attendance will appear here after your first live class.</p>
                     </div>
                 ) : (
-                    initialRecords.map((record) => (
-                        <Card key={record.id} className="overflow-hidden transition-all hover:shadow-md">
-                            <div className="flex items-center justify-between p-6">
-                                <div className="flex items-center gap-4">
-                                    <div className={`
-                                        w-12 h-12 rounded-full flex items-center justify-center border-4
-                                        ${record.status === 'PRESENT' ? 'bg-green-50 border-green-100 text-green-600' : 'bg-red-50 border-red-100 text-red-600'}
-                                     `}>
-                                        {record.status === 'PRESENT' ? <CheckCircle className="w-6 h-6" /> : <XCircle className="w-6 h-6" />}
+                    (Object.entries(groupedRecords) as [string, any[]][]).map(([date, dateRecords]) => (
+                        <div key={date} className="border rounded-xl bg-white overflow-hidden shadow-sm">
+                            <details className="group open:pb-4" open>
+                                <summary className="flex items-center justify-between p-4 bg-gray-50 cursor-pointer hover:bg-gray-100 transition-colors list-none">
+                                    <div className="flex items-center gap-3">
+                                        <Calendar className="w-5 h-5 text-gray-500" />
+                                        <span className="font-semibold text-gray-700">{date}</span>
+                                        <Badge variant="outline" className="ml-2 text-xs">
+                                            {dateRecords.length} Classes
+                                        </Badge>
                                     </div>
-
-                                    <div>
-                                        <h3 className="text-lg font-semibold text-gray-900">{record.live_sessions?.subject || 'Unknown Subject'}</h3>
-                                        <p className="text-sm text-gray-500 flex items-center gap-2">
-                                            <Calendar className="w-3 h-3" />
-                                            {new Date(record.live_sessions?.created_at || record.date).toLocaleDateString()}
-                                            <span className="w-1 h-1 bg-gray-300 rounded-full" />
-                                            <Clock className="w-3 h-3" />
-                                            Active: {record.percentage_active}%
-                                        </p>
+                                    <div className="transform transition-transform group-open:rotate-180">
+                                        <svg className="w-5 h-5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                                        </svg>
                                     </div>
-                                </div>
+                                </summary>
 
-                                <div className="text-right">
-                                    <Badge variant={record.status === 'PRESENT' ? 'default' : 'destructive'} className={
-                                        record.status === 'PRESENT' ? 'bg-green-600 hover:bg-green-700' : 'bg-red-600 hover:bg-red-700'
-                                    }>
-                                        {record.status}
-                                    </Badge>
-                                    <p className="text-xs text-gray-400 mt-1">
-                                        {record.interactions_count} interactions
-                                    </p>
+                                <div className="px-4 pt-2 space-y-3">
+                                    {dateRecords.map((record: any) => (
+                                        <Card key={record.id} className="overflow-hidden transition-all hover:shadow-md border-gray-100">
+                                            <div className="flex items-center justify-between p-4">
+                                                <div className="flex items-center gap-4">
+                                                    <div className={`
+                                                        w-10 h-10 rounded-full flex items-center justify-center border-2
+                                                        ${record.status === 'PRESENT' ? 'bg-green-50 border-green-100 text-green-600' : 'bg-red-50 border-red-100 text-red-600'}
+                                                     `}>
+                                                        {record.status === 'PRESENT' ? <CheckCircle className="w-5 h-5" /> : <XCircle className="w-5 h-5" />}
+                                                    </div>
+
+                                                    <div>
+                                                        <h3 className="font-semibold text-gray-900">{record.live_sessions?.subject || 'Unknown Subject'}</h3>
+                                                        <p className="text-xs text-gray-500 flex items-center gap-2">
+                                                            <Clock className="w-3 h-3" />
+                                                            Active: {record.percentage_active}%
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div className="text-right">
+                                                    <Badge variant={record.status === 'PRESENT' ? 'default' : 'destructive'} className={
+                                                        record.status === 'PRESENT' ? 'bg-green-600' : 'bg-red-600'
+                                                    }>
+                                                        {record.status}
+                                                    </Badge>
+                                                </div>
+                                            </div>
+                                        </Card>
+                                    ))}
                                 </div>
-                            </div>
-                        </Card>
+                            </details>
+                        </div>
                     ))
                 )}
             </div>

@@ -196,7 +196,7 @@ export default function LoginForm() {
                                             placeholder="Enter 6-char code from student"
                                             className="h-12 pl-10 border-gray-200 focus:border-blue-700 focus:ring-4 focus:ring-blue-100 transition-all text-base uppercase font-mono"
                                             value={parentCode}
-                                            onChange={(e) => setParentCode(e.target.value)}
+                                            onChange={(e) => setParentCode(e.target.value.trim().toUpperCase())}
                                             maxLength={6}
                                         />
                                     </motion.div>

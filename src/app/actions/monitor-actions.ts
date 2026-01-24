@@ -122,3 +122,58 @@ export async function getTeamTaskHistory(teamId: string): Promise<TaskHistoryIte
         created_at: item.created_at
     }))
 }
+
+export type TeamSuggestion = {
+    id: string
+    suggestion: string
+    created_at: string
+    teacher_name: string
+}
+
+export async function sendTeamSuggestion(teamId: string, suggestion: string) {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+
+    if (!user) return { error: 'Not authenticated' }
+
+    const { error } = await supabase
+        .from('team_suggestions')
+        .insert({
+            team_id: teamId,
+            teacher_id: user.id,
+            suggestion
+        })
+
+    if (error) {
+        console.error('Error sending suggestion:', error)
+        return { error: 'Failed to send suggestion' }
+    }
+    return { success: true }
+}
+
+export async function getTeamSuggestions(teamId: string): Promise<TeamSuggestion[]> {
+    const supabase = await createClient()
+
+    const { data, error } = await supabase
+        .from('team_suggestions')
+        .select(`
+            id,
+            suggestion,
+            created_at,
+            profiles(full_name)
+        `)
+        .eq('team_id', teamId)
+        .order('created_at', { ascending: false })
+
+    if (error) {
+        console.error('Error fetching suggestions:', error)
+        return []
+    }
+
+    return data.map((item: any) => ({
+        id: item.id,
+        suggestion: item.suggestion,
+        created_at: item.created_at,
+        teacher_name: item.profiles?.full_name || 'Teacher'
+    }))
+}

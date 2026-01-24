@@ -21,9 +21,10 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { GripVertical, Plus, Clock, AlertCircle, CheckCircle, Loader2, Circle } from 'lucide-react'
+import { GripVertical, Plus, Clock, AlertCircle, CheckCircle, Loader2, Circle, MessageSquare, RefreshCcw } from 'lucide-react'
 import { toast } from 'sonner'
 import { updateTaskStatus, TeamTask } from '@/app/actions/student-pbl-actions'
+import { getTeamSuggestions, TeamSuggestion } from '@/app/actions/monitor-actions'
 
 const COLUMNS = [
     { id: 'todo', label: 'To Do', icon: Circle, color: 'text-gray-500' },
@@ -46,6 +47,20 @@ interface StudentKanbanProps {
 export function StudentKanban({ teamId, initialTasks, members }: StudentKanbanProps) {
     const [tasks, setTasks] = useState<TeamTask[]>(initialTasks)
     const [activeId, setActiveId] = useState<string | null>(null)
+    const [suggestions, setSuggestions] = useState<TeamSuggestion[]>([])
+    const [loadingSuggestions, setLoadingSuggestions] = useState(false)
+
+    // Initial fetch of suggestions
+    React.useEffect(() => {
+        fetchSuggestions()
+    }, [teamId])
+
+    async function fetchSuggestions() {
+        setLoadingSuggestions(true)
+        const data = await getTeamSuggestions(teamId)
+        setSuggestions(data)
+        setLoadingSuggestions(false)
+    }
 
     const sensors = useSensors(
         useSensor(MouseSensor, { activationConstraint: { distance: 10 } }),
@@ -87,8 +102,6 @@ export function StudentKanban({ teamId, initialTasks, members }: StudentKanbanPr
         setActiveId(null)
     }
 
-
-
     const activeTask = tasks.find(t => t.id === activeId)
 
     return (
@@ -98,7 +111,7 @@ export function StudentKanban({ teamId, initialTasks, members }: StudentKanbanPr
             onDragEnd={handleDragEnd}
             modifiers={[snapCenterToCursor]}
         >
-            <div className="space-y-4">
+            <div className="space-y-8">
                 {/* Kanban Board */}
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     {COLUMNS.map(column => {
@@ -111,6 +124,42 @@ export function StudentKanban({ teamId, initialTasks, members }: StudentKanbanPr
                             />
                         )
                     })}
+                </div>
+
+                {/* Teacher Suggestions Section */}
+                <div className="bg-amber-50 rounded-xl p-6 border border-amber-200">
+                    <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-2">
+                            <MessageSquare className="w-5 h-5 text-amber-600" />
+                            <h3 className="text-lg font-bold text-amber-900">Suggestions from Teacher</h3>
+                        </div>
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={fetchSuggestions}
+                            disabled={loadingSuggestions}
+                            className="text-amber-700 hover:text-amber-900 hover:bg-amber-100"
+                        >
+                            <RefreshCcw className={`w-4 h-4 mr-2 ${loadingSuggestions ? 'animate-spin' : ''}`} />
+                            Refresh
+                        </Button>
+                    </div>
+
+                    {suggestions.length === 0 ? (
+                        <p className="text-amber-700/60 italic text-sm">No suggestions yet. Keep up the good work!</p>
+                    ) : (
+                        <div className="space-y-3">
+                            {suggestions.map(suggestion => (
+                                <div key={suggestion.id} className="bg-white p-4 rounded-lg shadow-sm border border-amber-100">
+                                    <p className="text-gray-800 mb-2">{suggestion.suggestion}</p>
+                                    <div className="flex items-center justify-between text-xs text-gray-500">
+                                        <span className="font-medium text-amber-600">{suggestion.teacher_name}</span>
+                                        <span>{new Date(suggestion.created_at).toLocaleString()}</span>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
 

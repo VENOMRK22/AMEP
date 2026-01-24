@@ -16,7 +16,7 @@ export default function TeacherSessionView({ session, initialCount }: TeacherSes
     const [count, setCount] = useState(initialCount)
     const [confusion, setConfusion] = useState(0)
     const [isEnding, setIsEnding] = useState(false)
-    
+
     const videoRef = useRef<HTMLVideoElement>(null)
     const [isMicOn, setIsMicOn] = useState(false)
     const [isVideoOn, setIsVideoOn] = useState(false)
@@ -97,9 +97,9 @@ export default function TeacherSessionView({ session, initialCount }: TeacherSes
                     </div>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Button 
-                        variant="destructive" 
-                        size="sm" 
+                    <Button
+                        variant="destructive"
+                        size="sm"
                         className="gap-2"
                         onClick={handleEndSession}
                         disabled={isEnding}
@@ -113,11 +113,11 @@ export default function TeacherSessionView({ session, initialCount }: TeacherSes
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-4 gap-4 min-h-0">
                 {/* Main Video Grid */}
                 <div className="lg:col-span-3 bg-gray-900 rounded-xl overflow-hidden relative flex flex-col">
-                    
+
                     {/* Teacher Self View (PIP) */}
                     <div className={`absolute top-4 right-4 w-48 aspect-video bg-black rounded-lg overflow-hidden border border-gray-700 shadow-xl z-10 transition-all ${isVideoOn ? 'opacity-100' : 'opacity-0'}`}>
-                         <video ref={videoRef} className="w-full h-full object-cover" muted playsInline />
-                         <div className="absolute bottom-1 left-2 text-[10px] text-white bg-black/50 px-1 rounded">You</div>
+                        <video ref={videoRef} className="w-full h-full object-cover" muted playsInline />
+                        <div className="absolute bottom-1 left-2 text-[10px] text-white bg-black/50 px-1 rounded">You</div>
                     </div>
 
                     {/* Student Grid Area */}
@@ -133,7 +133,7 @@ export default function TeacherSessionView({ session, initialCount }: TeacherSes
                                 </p>
                             </div>
                         ) : (
-                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 auto-rows-fr h-full content-start">
+                            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 auto-rows-fr h-full content-start">
                                 {/* Mock tiles for students */}
                                 {[...Array(count)].map((_, i) => (
                                     <div key={i} className="bg-gray-800 rounded-lg relative overflow-hidden aspect-video border border-gray-700">
@@ -150,20 +150,20 @@ export default function TeacherSessionView({ session, initialCount }: TeacherSes
                             </div>
                         )}
                     </div>
-                    
+
                     {/* Controls Bar */}
                     <div className="p-4 bg-gray-900 border-t border-gray-800 flex justify-center gap-4">
-                        <Button 
-                            variant={isMicOn ? "secondary" : "destructive"} 
-                            size="icon" 
+                        <Button
+                            variant={isMicOn ? "secondary" : "destructive"}
+                            size="icon"
                             className="rounded-full"
                             onClick={toggleMic}
                         >
                             {isMicOn ? <Mic className="w-5 h-5" /> : <MicOff className="w-5 h-5" />}
                         </Button>
-                        <Button 
-                            variant={isVideoOn ? "secondary" : "destructive"} 
-                            size="icon" 
+                        <Button
+                            variant={isVideoOn ? "secondary" : "destructive"}
+                            size="icon"
                             className="rounded-full"
                             onClick={toggleVideo}
                         >
@@ -183,7 +183,7 @@ export default function TeacherSessionView({ session, initialCount }: TeacherSes
                                 Polls
                             </TabsTrigger>
                         </TabsList>
-                        
+
                         <TabsContent value="stats" className="flex-1 p-4 space-y-6 overflow-y-auto">
                             <div className="space-y-4">
                                 <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">Attendance</h3>
@@ -195,26 +195,23 @@ export default function TeacherSessionView({ session, initialCount }: TeacherSes
 
                             <div className="space-y-2">
                                 <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider">Confusion Index</h3>
-                                <div className={`p-4 rounded-xl border text-center transition-colors ${
-                                    confusion > 50 ? 'bg-red-50 border-red-100' : 
-                                    confusion > 20 ? 'bg-orange-50 border-orange-100' : 
-                                    'bg-green-50 border-green-100'
-                                }`}>
-                                    <div className={`text-4xl font-bold mb-1 ${
-                                        confusion > 50 ? 'text-red-600' : 
-                                        confusion > 20 ? 'text-orange-600' : 
-                                        'text-green-600'
-                                    }`}>{confusion}%</div>
-                                    <p className={`text-sm ${
-                                        confusion > 50 ? 'text-red-800' : 
-                                        confusion > 20 ? 'text-orange-800' : 
-                                        'text-green-800'
-                                    }`}>class confusion level</p>
+                                <div className={`p-4 rounded-xl border text-center transition-colors ${confusion > 50 ? 'bg-red-50 border-red-100' :
+                                        confusion > 20 ? 'bg-orange-50 border-orange-100' :
+                                            'bg-green-50 border-green-100'
+                                    }`}>
+                                    <div className={`text-4xl font-bold mb-1 ${confusion > 50 ? 'text-red-600' :
+                                            confusion > 20 ? 'text-orange-600' :
+                                                'text-green-600'
+                                        }`}>{confusion}%</div>
+                                    <p className={`text-sm ${confusion > 50 ? 'text-red-800' :
+                                            confusion > 20 ? 'text-orange-800' :
+                                                'text-green-800'
+                                        }`}>class confusion level</p>
                                 </div>
                                 <p className="text-xs text-gray-400 text-center">Updates every 3s via AI analysis</p>
                             </div>
                         </TabsContent>
-                        
+
                         <TabsContent value="polls" className="flex-1 p-4 flex flex-col items-center justify-center text-center">
                             <div className="bg-gray-50 p-4 rounded-full mb-4">
                                 <ChartIcon className="w-8 h-8 text-gray-400" />

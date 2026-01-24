@@ -71,9 +71,9 @@ const adminNavItems = [
 
 export function AppSidebar({ userRole = 'student', isOpen, onClose }: { userRole?: string, isOpen?: boolean, onClose?: () => void }) {
     const pathname = usePathname()
-    const navItems = userRole === 'admin' ? adminNavItems : 
-                     (userRole === 'teacher' ? teacherNavItems : 
-                     (userRole === 'parent' ? parentNavItems : studentNavItems))
+    const navItems = userRole === 'admin' ? adminNavItems :
+        (userRole === 'teacher' ? teacherNavItems :
+            (userRole === 'parent' ? parentNavItems : studentNavItems))
 
     return (
         <>
@@ -122,19 +122,19 @@ function SidebarContent({ pathname, userRole, navItems }: { pathname: string, us
             <div className={cn(
                 "p-6 border-b",
                 isAdmin ? "border-red-100 bg-gradient-to-br from-red-50/50 to-transparent" :
-                (isTeacher ? "border-indigo-100 bg-gradient-to-br from-indigo-50/50 to-transparent" : "border-gray-50")
+                    (isTeacher ? "border-indigo-100 bg-gradient-to-br from-indigo-50/50 to-transparent" : "border-gray-50")
             )}>
                 <h1 className={cn(
                     "text-xl font-bold bg-clip-text text-transparent",
                     isAdmin ? "bg-gradient-to-r from-red-900 to-red-600" :
-                    (isTeacher
-                        ? "bg-gradient-to-r from-indigo-900 to-indigo-600"
-                        : "bg-gradient-to-r from-blue-900 to-blue-600")
+                        (isTeacher
+                            ? "bg-gradient-to-r from-indigo-900 to-indigo-600"
+                            : "bg-gradient-to-r from-blue-900 to-blue-600")
                 )}>Quasar</h1>
                 <span className={cn(
                     "text-xs font-medium uppercase tracking-wider",
                     isAdmin ? "text-red-400" :
-                    (isTeacher ? "text-indigo-400" : "text-gray-400")
+                        (isTeacher ? "text-indigo-400" : "text-gray-400")
                 )}>{userRole} Portal</span>
             </div>
 
@@ -147,9 +147,9 @@ function SidebarContent({ pathname, userRole, navItems }: { pathname: string, us
                                 "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200",
                                 isActive
                                     ? isAdmin ? "bg-red-50 text-red-900" :
-                                      (isTeacher
-                                        ? "bg-indigo-50 text-indigo-900"
-                                        : "bg-blue-50 text-blue-900")
+                                        (isTeacher
+                                            ? "bg-indigo-50 text-indigo-900"
+                                            : "bg-blue-50 text-blue-900")
                                     : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
 
                             )}>
@@ -157,7 +157,7 @@ function SidebarContent({ pathname, userRole, navItems }: { pathname: string, us
                                     "w-4 h-4",
                                     isActive
                                         ? isAdmin ? "text-red-600" :
-                                          (isTeacher ? "text-indigo-600" : "text-blue-600")
+                                            (isTeacher ? "text-indigo-600" : "text-blue-600")
                                         : "text-gray-400"
                                 )} />
                                 {item.label}
