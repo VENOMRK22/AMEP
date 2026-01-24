@@ -8,19 +8,23 @@ import { login, signup } from '@/app/actions/auth-actions'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Check, Lock, GraduationCap, School, Shield } from 'lucide-react'
+import { Check, Lock, GraduationCap, School, Shield, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const roles = [
     { id: 'student', label: 'Student', icon: GraduationCap },
     { id: 'teacher', label: 'Teacher', icon: School },
+    { id: 'parent', label: 'Parent', icon: Users },
 ]
 
 export default function LoginForm() {
+    // ... existing state ...
     const [isLogin, setIsLogin] = useState(true)
     const [selectedRole, setSelectedRole] = useState('student')
     const [secretKey, setSecretKey] = useState('')
+    const [parentCode, setParentCode] = useState('') // Add state for parent code
     const [isLoading, setIsLoading] = useState(false)
+    // ... existing formState ...
     const [formState, formAction] = useActionState(async (prevState: any, formData: FormData) => {
         setIsLoading(true)
         const action = isLogin ? login : signup
@@ -142,7 +146,7 @@ export default function LoginForm() {
                                     </Label>
                                     <motion.div
                                         animate={shake ? { x: [-10, 10, -10, 10, 0] } : {}}
-                                        transition={{ type: 'spring', stiffness: 300, damping: 20 }}
+                                        transition={{ type: 'tween', duration: 0.4 }}
                                         className="relative"
                                     >
                                         <div className="absolute left-3 top-1/2 -translate-y-1/2">
@@ -156,6 +160,44 @@ export default function LoginForm() {
                                             className="h-12 pl-10 border-gray-200 focus:border-blue-700 focus:ring-4 focus:ring-blue-100 transition-all text-base"
                                             value={secretKey}
                                             onChange={(e) => setSecretKey(e.target.value)}
+                                        />
+                                    </motion.div>
+                                </div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+
+                    {/* Parent Connection Code Animation */}
+                    <AnimatePresence>
+                        {!isLogin && selectedRole === 'parent' && (
+                            <motion.div
+                                initial={{ height: 0, opacity: 0, marginTop: 0 }}
+                                animate={{ height: 'auto', opacity: 1, marginTop: 16 }}
+                                exit={{ height: 0, opacity: 0, marginTop: 0 }}
+                                className="overflow-hidden"
+                            >
+                                <div className="space-y-2">
+                                    <Label htmlFor="parentCode" className="text-blue-950 font-medium flex items-center gap-2">
+                                        Parent Connection Code
+                                        <span className="text-xs font-normal text-gray-500">(Required)</span>
+                                    </Label>
+                                    <motion.div
+                                        animate={shake ? { x: [-10, 10, -10, 10, 0] } : {}}
+                                        transition={{ type: 'tween', duration: 0.4 }}
+                                        className="relative"
+                                    >
+                                        <div className="absolute left-3 top-1/2 -translate-y-1/2">
+                                            <Users className="w-4 h-4 text-gray-400" />
+                                        </div>
+                                        <Input
+                                            id="parentCode"
+                                            name="parentCode"
+                                            type="text"
+                                            placeholder="Enter 6-char code from student"
+                                            className="h-12 pl-10 border-gray-200 focus:border-blue-700 focus:ring-4 focus:ring-blue-100 transition-all text-base uppercase font-mono"
+                                            value={parentCode}
+                                            onChange={(e) => setParentCode(e.target.value)}
+                                            maxLength={6}
                                         />
                                     </motion.div>
                                 </div>

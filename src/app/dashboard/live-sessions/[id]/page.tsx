@@ -27,7 +27,7 @@ export default async function LiveSessionPage({ params }: { params: { id: string
         .eq('id', id)
         .single()
 
-    if (!session || session.status === 'ended') {
+    if (!session) {
         redirect('/dashboard/live-sessions')
     }
 

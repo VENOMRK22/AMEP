@@ -1,4 +1,3 @@
-
 'use server'
 
 import { revalidatePath } from 'next/cache'
@@ -32,8 +31,25 @@ export async function signup(formData: FormData) {
     const fullName = formData.get('fullName') as string
     const role = formData.get('role') as string
     const secretKey = formData.get('secretKey') as string
+    const parentCode = formData.get('parentCode') as string
 
-    // 1. Role Verification
+    // 0. Parent Code Validation (Pre-Check)
+    if (role === 'parent') {
+        if (!parentCode) {
+            return { error: 'Parent Code is required' }
+        }
+
+        // Verify code using RPC (safe for anon)
+        const { data: studentData, error: verifyError } = await supabase.rpc('verify_parent_code', { p_code: parentCode.toUpperCase() })
+
+        // RPC returns an array
+        if (verifyError || !studentData || studentData.length === 0) {
+            console.error("Code verification failed:", verifyError)
+            return { error: 'Invalid Parent Connection Code' }
+        }
+    }
+
+    // 1. Role Verification (Teacher)
     if (role === 'teacher') {
         const schoolSecret = process.env.NEXT_PUBLIC_SCHOOL_SECRET_KEY
         if (!schoolSecret) {
@@ -54,9 +70,8 @@ export async function signup(formData: FormData) {
             data: {
                 full_name: fullName,
                 role: role,
+                connection_code: role === 'parent' ? parentCode.toUpperCase() : null
             },
-            // Create a profile trigger handles the 'profiles' table insertion
-            // so we just metadata here
         },
     })
 
@@ -64,11 +79,9 @@ export async function signup(formData: FormData) {
         return { error: error.message }
     }
 
-    // 3. Handle immediate session (if auto-confirm is on)
-    // or return success to show "Check email" message
-    // For this MVP, assuming auto-confirm or manual confirm logic. 
-    // We'll return success message.
+    // Linking is now handled by the database trigger 'handle_new_user' using the connection_code metadata
 
+    // 4. Handle immediate session
     if (data.session) {
         revalidatePath('/', 'layout')
         redirect('/onboarding')

@@ -6,6 +6,8 @@ import { Users, BookOpen, Clock, Activity, Video, CheckCircle } from 'lucide-rea
 import { RealtimeChannel } from '@supabase/supabase-js'
 import { toast } from 'sonner'
 import { EndSessionButton } from './end-session-button'
+import { updateSentiment, recordInteraction } from '../actions'
+import { AttendanceReport } from './attendance-report'
 import { TeacherPulseSpeedometer } from './teacher-pulse'
 import { StudentPulseControls } from './student-controls'
 import { EngagementHeatmap } from './engagement-heatmap'
@@ -135,6 +137,51 @@ function LiveSessionContent({
         setPollQuestions([])
         setPollVotes({})
         setPollStatus('idle')
+    }
+
+    // Check if session is ended
+    if (session.status === 'ended') {
+        return (
+            <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6">
+                <div className="max-w-4xl w-full space-y-8">
+                    {/* Summary Card */}
+                    <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden text-center">
+                        <div className="bg-indigo-600 p-6">
+                            <h1 className="text-3xl font-bold text-white mb-2">Class Ended</h1>
+                            <p className="text-indigo-100">The live session has finished.</p>
+                        </div>
+                        <div className="p-6">
+                            <div className="flex justify-center gap-8 mb-6">
+                                <div>
+                                    <span className="block text-gray-500 text-xs uppercase tracking-wider">Subject</span>
+                                    <span className="font-semibold text-gray-900 text-lg">{session.subject}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-gray-500 text-xs uppercase tracking-wider">Duration</span>
+                                    <span className="font-semibold text-gray-900 text-lg">
+                                        {session.created_at ? Math.round((Date.now() - new Date(session.created_at).getTime()) / 1000 / 60) : 0} mins
+                                    </span>
+                                </div>
+                            </div>
+
+                            {!isTeacher && (
+                                <div className="max-w-md mx-auto bg-indigo-50 rounded-xl p-4 mb-4">
+                                    <p className="text-indigo-900 font-medium text-sm">Attendance Marked</p>
+                                    <a href="/dashboard/attendance" className="text-indigo-600 hover:text-indigo-700 text-xs underline mt-1 block">Check your status</a>
+                                </div>
+                            )}
+
+                            <a href="/dashboard/live-sessions" className="text-gray-400 hover:text-gray-600 text-sm">Return to Dashboard</a>
+                        </div>
+                    </div>
+
+                    {/* Teacher Report */}
+                    {isTeacher && (
+                        <AttendanceReport sessionId={session.id} />
+                    )}
+                </div>
+            </div>
+        )
     }
 
     return (
@@ -312,6 +359,7 @@ function LiveSessionContent({
                         isOpen={isPollOpen}
                         questions={pollQuestions}
                         channel={channel}
+                        onVote={() => recordInteraction(session.id)}
                         onComplete={() => {
                             setIsPollOpen(false)
                             toast.success("Quiz Completed! Great job.")

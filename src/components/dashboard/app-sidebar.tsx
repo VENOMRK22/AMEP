@@ -21,7 +21,8 @@ import {
     GraduationCap,
     Briefcase,
     Brain,
-    Video
+    Video,
+    Calendar
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { signout } from '@/app/actions/auth-actions'
@@ -34,6 +35,7 @@ const studentNavItems = [
     { label: 'Projects', icon: Briefcase, href: '/dashboard/student-projects' },
     { label: 'Assignments', icon: FileText, href: '/dashboard/assignments' },
     { label: 'Live Session', icon: Video, href: '/dashboard/live-sessions' },
+    { label: 'Attendance', icon: Calendar, href: '/dashboard/attendance' },
     { label: 'Profile', icon: User, href: '/dashboard/profile' },
     { label: 'Settings', icon: Settings, href: '/dashboard/settings' },
 ]
@@ -51,9 +53,18 @@ const teacherNavItems = [
     { label: 'Settings', icon: Settings, href: '/dashboard/settings' },
 ]
 
+// Parent navigation items
+const parentNavItems = [
+    { label: 'Dashboard', icon: LayoutDashboard, href: '/dashboard' },
+    { label: 'My Children', icon: Users, href: '/dashboard/children' },
+    { label: 'Settings', icon: Settings, href: '/dashboard/settings' },
+]
+
 export function AppSidebar({ userRole = 'student', isOpen, onClose }: { userRole?: string, isOpen?: boolean, onClose?: () => void }) {
     const pathname = usePathname()
-    const navItems = userRole === 'teacher' ? teacherNavItems : studentNavItems
+    let navItems = studentNavItems
+    if (userRole === 'teacher') navItems = teacherNavItems
+    if (userRole === 'parent') navItems = parentNavItems
 
     return (
         <>
@@ -95,22 +106,53 @@ export function AppSidebar({ userRole = 'student', isOpen, onClose }: { userRole
 
 function SidebarContent({ pathname, userRole, navItems }: { pathname: string, userRole: string, navItems: typeof studentNavItems }) {
     const isTeacher = userRole === 'teacher'
+    const isParent = userRole === 'parent'
+
+    // Theme colors
+    const getTheme = () => {
+        if (isTeacher) return {
+            border: "border-indigo-100",
+            bg: "bg-indigo-50",
+            text: "text-indigo-900",
+            icon: "text-indigo-600",
+            gradient: "bg-gradient-to-r from-indigo-900 to-indigo-600",
+            subtext: "text-indigo-400"
+        }
+        if (isParent) return {
+            border: "border-emerald-100",
+            bg: "bg-emerald-50",
+            text: "text-emerald-900",
+            icon: "text-emerald-600",
+            gradient: "bg-gradient-to-r from-emerald-900 to-emerald-600",
+            subtext: "text-emerald-400"
+        }
+        return {
+            border: "border-gray-50",
+            bg: "bg-blue-50",
+            text: "text-blue-900",
+            icon: "text-blue-600",
+            gradient: "bg-gradient-to-r from-blue-900 to-blue-600",
+            subtext: "text-gray-400"
+        }
+    }
+
+    const theme = getTheme()
 
     return (
         <div className="flex flex-col h-full">
             <div className={cn(
                 "p-6 border-b",
-                isTeacher ? "border-indigo-100 bg-gradient-to-br from-indigo-50/50 to-transparent" : "border-gray-50"
+                userRole === 'teacher' ? "border-indigo-100 bg-gradient-to-br from-indigo-50/50 to-transparent" :
+                    userRole === 'parent' ? "border-emerald-100 bg-gradient-to-br from-emerald-50/50 to-transparent" :
+                        "border-gray-50"
             )}>
                 <h1 className={cn(
                     "text-xl font-bold bg-clip-text text-transparent",
-                    isTeacher
-                        ? "bg-gradient-to-r from-indigo-900 to-indigo-600"
-                        : "bg-gradient-to-r from-blue-900 to-blue-600"
+                    theme.gradient
                 )}>Quasar</h1>
                 <span className={cn(
                     "text-xs font-medium uppercase tracking-wider",
-                    isTeacher ? "text-indigo-400" : "text-gray-400"
+                    theme.subtext
                 )}>{userRole} Portal</span>
             </div>
 
@@ -122,15 +164,13 @@ function SidebarContent({ pathname, userRole, navItems }: { pathname: string, us
                             <div className={cn(
                                 "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all",
                                 isActive
-                                    ? isTeacher
-                                        ? "bg-indigo-50 text-indigo-900"
-                                        : "bg-blue-50 text-blue-900"
+                                    ? cn(theme.bg, theme.text)
                                     : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
                             )}>
                                 <item.icon className={cn(
                                     "w-4 h-4",
                                     isActive
-                                        ? isTeacher ? "text-indigo-600" : "text-blue-600"
+                                        ? theme.icon
                                         : "text-gray-400"
                                 )} />
                                 {item.label}

@@ -20,9 +20,10 @@ interface StudentPollOverlayProps {
     channel: RealtimeChannel | null
     onComplete: () => void
     studentName: string
+    onVote?: () => void
 }
 
-export function StudentPollOverlay({ isOpen, questions, channel, onComplete, studentName }: StudentPollOverlayProps) {
+export function StudentPollOverlay({ isOpen, questions, channel, onComplete, studentName, onVote }: StudentPollOverlayProps) {
     const [currentIndex, setCurrentIndex] = useState(0)
     const [selectedOption, setSelectedOption] = useState<number | null>(null)
     const [isSubmitted, setIsSubmitted] = useState(false)
@@ -79,6 +80,9 @@ export function StudentPollOverlay({ isOpen, questions, channel, onComplete, stu
         if (selectedOption === null || !channel) return
 
         setIsSubmitted(true)
+
+        // Trigger onVote if provided (Server Action)
+        if (onVote) onVote()
 
         // Broadcast Vote
         try {
