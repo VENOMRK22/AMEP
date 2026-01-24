@@ -17,12 +17,12 @@ export function MobileHeader({ userRole }: { userRole: string }) {
                 isOpen={isSidebarOpen}
                 onClose={() => setIsSidebarOpen(false)}
             />
-            <header className="h-16 bg-white border-b border-gray-100 flex items-center px-4 md:hidden sticky top-0 z-30">
+            <header className="h-16 bg-[#FDFBF7] border-b border-[#214444]/10 flex items-center px-4 md:hidden sticky top-0 z-30">
                 <Button variant="ghost" size="icon" onClick={() => setIsSidebarOpen(true)}>
-                    <Menu className="w-5 h-5 text-gray-600" />
+                    <Menu className="w-5 h-5 text-[#214444]" />
                 </Button>
-                <span className="ml-2 font-semibold text-gray-900">
-                    {isTeacher ? 'Teacher' : 'Student'} Dashboard
+                <span className="ml-2 font-semibold text-[#214444]">
+                    {isTeacher ? 'Teacher' : 'Student'} Portal
                 </span>
             </header>
         </>

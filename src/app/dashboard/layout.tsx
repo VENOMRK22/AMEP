@@ -25,7 +25,7 @@ export default async function DashboardLayout({
     const userRole = profile?.role || 'student'
 
     return (
-        <div className="min-h-screen bg-gray-50/50">
+        <div className="min-h-screen bg-[#EFE8D8]">
             <AppSidebar userRole={userRole} />
 
             <div className="md:ml-64 transition-all duration-300">

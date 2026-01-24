@@ -2,7 +2,7 @@
 import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
     let response = NextResponse.next({
         request: {
             headers: request.headers,
@@ -41,37 +41,28 @@ export async function middleware(request: NextRequest) {
     const path = request.nextUrl.pathname
 
     // Exclude auth routes, static assets, api
-    if (path.startsWith('/_next') || path.startsWith('/api') || path.startsWith('/static') || path === '/favicon.ico') {
+    if (path.startsWith('/_next') || path.startsWith('/api') || path.startsWith('/static') || path.startsWith('/assets') || path === '/favicon.ico') {
         return response
     }
 
     // 3. Logic
-    const isAuthRoute = path === '/login'
+    const isLoginRoute = path === '/login' || path === '/signup'
+    const isPublicRoute = path === '/' || isLoginRoute
     const isOnboardingRoute = path === '/onboarding'
 
     if (!user) {
-        if (!isAuthRoute) {
+        if (!isPublicRoute) {
             return NextResponse.redirect(new URL('/login', request.url))
         }
         return response
     }
 
     // User is logged in
-    if (isAuthRoute) {
+    if (isLoginRoute) {
         return NextResponse.redirect(new URL('/dashboard', request.url))
     }
 
     // Check onboarding status
-    // We need to fetch profile. 
-    // Optimization: Could store 'is_onboarded' in user_metadata to avoid DB call middleware 
-    // but plan said "check their is_onboarded status in the database".
-    // Note: DB calls in middleware can be expensive. 
-    // Better approach: Retrieve from metadata if possible, but let's stick to simple DB call for MVP or 
-    // rely on the page protection if middleware is too complex/slow.
-    // Actually, Supabase `getUser` validates the session. Detailed profile check might be better done in layouts?
-    // But plan says "Onboarding Gate (Middleware)". So I will do it here.
-
-    // WARNING: Creating a DB client in middleware is fine with supabase-ssr.
     const { data: profile } = await supabase
         .from('profiles')
         .select('is_onboarded')

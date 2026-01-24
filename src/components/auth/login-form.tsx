@@ -49,10 +49,10 @@ export default function LoginForm() {
     return (
         <div className="w-full max-w-md space-y-8">
             <div className="text-center">
-                <h2 className="text-3xl font-bold tracking-tight text-blue-950">
+                <h2 className="text-3xl font-bold tracking-tight text-[#214444]">
                     {isLogin ? 'Welcome back' : 'Create an account'}
                 </h2>
-                <p className="mt-2 text-sm text-gray-600">
+                <p className="mt-2 text-sm text-[#214444]/70">
                     {isLogin ? "Enter your credentials to access your dashboard." : "Choose your role to get started."}
                 </p>
             </div>
@@ -71,17 +71,17 @@ export default function LoginForm() {
                                     className={cn(
                                         "cursor-pointer flex flex-col items-center justify-center p-3 rounded-xl border-2 transition-all duration-200 relative group",
                                         isSelected
-                                            ? "border-blue-900 bg-blue-50/50"
-                                            : "border-gray-100 hover:border-blue-200 bg-white"
+                                            ? "border-[#214444] bg-[#214444]/5"
+                                            : "border-gray-100 hover:border-[#214444]/30 bg-white"
                                     )}
                                 >
                                     {isSelected && (
-                                        <div className="absolute top-1 right-1 bg-blue-900 rounded-full p-0.5">
-                                            <Check className="w-2 h-2 text-white" />
+                                        <div className="absolute top-1 right-1 bg-[#214444] rounded-full p-0.5">
+                                            <Check className="w-2 h-2 text-[#EFE8D8]" />
                                         </div>
                                     )}
-                                    <Icon className={cn("w-6 h-6 mb-1", isSelected ? "text-blue-900" : "text-gray-400 group-hover:text-blue-500")} />
-                                    <span className={cn("text-xs font-semibold", isSelected ? "text-blue-900" : "text-gray-500")}>
+                                    <Icon className={cn("w-6 h-6 mb-1", isSelected ? "text-[#214444]" : "text-gray-400 group-hover:text-[#214444]/70")} />
+                                    <span className={cn("text-xs font-semibold", isSelected ? "text-[#214444]" : "text-gray-500")}>
                                         {role.label}
                                     </span>
                                 </div>
@@ -95,38 +95,38 @@ export default function LoginForm() {
                     {/* Default Fields */}
                     {!isLogin && (
                         <div className="space-y-2">
-                            <Label htmlFor="fullName" className="text-blue-950 font-medium">Full Name</Label>
+                            <Label htmlFor="fullName" className="text-[#214444] font-medium">Full Name</Label>
                             <Input
                                 id="fullName"
                                 name="fullName"
                                 placeholder="John Doe"
                                 required
-                                className="h-12 border-gray-200 focus:border-blue-700 focus:ring-4 focus:ring-blue-100 transition-all text-base"
+                                className="h-12 border-gray-200 focus:border-[#214444] focus:ring-4 focus:ring-[#214444]/10 transition-all text-base bg-white"
                             />
                         </div>
                     )}
 
                     <div className="space-y-2">
-                        <Label htmlFor="email" className="text-blue-950 font-medium">Email Address</Label>
+                        <Label htmlFor="email" className="text-[#214444] font-medium">Email Address</Label>
                         <Input
                             id="email"
                             name="email"
                             type="email"
                             placeholder="name@school.com"
                             required
-                            className="h-12 border-gray-200 focus:border-blue-700 focus:ring-4 focus:ring-blue-100 transition-all text-base"
+                            className="h-12 border-gray-200 focus:border-[#214444] focus:ring-4 focus:ring-[#214444]/10 transition-all text-base bg-white"
                         />
                     </div>
 
                     <div className="space-y-2">
-                        <Label htmlFor="password" className="text-blue-950 font-medium">Password</Label>
+                        <Label htmlFor="password" className="text-[#214444] font-medium">Password</Label>
                         <Input
                             id="password"
                             name="password"
                             type="password"
                             placeholder="••••••••"
                             required
-                            className="h-12 border-gray-200 focus:border-blue-700 focus:ring-4 focus:ring-blue-100 transition-all text-base"
+                            className="h-12 border-gray-200 focus:border-[#214444] focus:ring-4 focus:ring-[#214444]/10 transition-all text-base bg-white"
                         />
                     </div>
 
@@ -140,7 +140,7 @@ export default function LoginForm() {
                                 className="overflow-hidden"
                             >
                                 <div className="space-y-2">
-                                    <Label htmlFor="secretKey" className="text-blue-950 font-medium flex items-center gap-2">
+                                    <Label htmlFor="secretKey" className="text-[#214444] font-medium flex items-center gap-2">
                                         School Secret Key
                                         <span className="text-xs font-normal text-gray-500">(Required for Teachers)</span>
                                     </Label>
@@ -157,7 +157,7 @@ export default function LoginForm() {
                                             name="secretKey"
                                             type="password"
                                             placeholder="Enter key provided by admin"
-                                            className="h-12 pl-10 border-gray-200 focus:border-blue-700 focus:ring-4 focus:ring-blue-100 transition-all text-base"
+                                            className="h-12 pl-10 border-gray-200 focus:border-[#214444] focus:ring-4 focus:ring-[#214444]/10 transition-all text-base bg-white"
                                             value={secretKey}
                                             onChange={(e) => setSecretKey(e.target.value)}
                                         />
@@ -233,7 +233,7 @@ export default function LoginForm() {
                 <Button
                     type="submit"
                     disabled={isLoading}
-                    className="w-full h-12 bg-blue-900 hover:bg-blue-800 text-white font-medium rounded-lg text-base shadow-lg shadow-blue-900/10 transition-all hover:scale-[1.01] active:scale-[0.99]"
+                    className="w-full h-12 bg-[#214444] hover:bg-[#214444]/90 text-[#EFE8D8] font-medium rounded-lg text-base shadow-lg shadow-[#214444]/20 transition-all hover:scale-[1.01] active:scale-[0.99]"
                 >
                     {isLoading ? (isLogin ? 'Signing in...' : 'Creating profile...') : (isLogin ? 'Sign In' : 'Create Account')}
                 </Button>
@@ -247,7 +247,7 @@ export default function LoginForm() {
                             setSelectedRole('student')
                             setSecretKey('')
                         }}
-                        className="text-sm font-medium text-blue-900 hover:text-blue-700 hover:underline transition-colors"
+                        className="text-sm font-medium text-[#214444] hover:text-[#214444]/80 hover:underline transition-colors"
                     >
                         {isLogin ? "Don't have an account? Sign up" : "Already have an account? Sign in"}
                     </button>

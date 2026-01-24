@@ -49,23 +49,23 @@ export function TopicSelection({ standard, medium, subjects, lessonsBySubject }:
     }
 
     const getMasteryColor = (score: number) => {
-        if (score >= 80) return "text-yellow-500" // Gold
-        if (score > 0) return "text-orange-500" // In Progress
-        return "text-gray-300" // Not Started
+        if (score >= 80) return "text-yellow-600" // Gold
+        if (score > 0) return "text-orange-600" // In Progress
+        return "text-[#214444]/30" // Not Started
     }
 
     const getMasteryBadge = (score: number) => {
-        if (score >= 80) return <Badge className="bg-yellow-100 text-yellow-700 hover:bg-yellow-100 border-yellow-200">Mastered</Badge>
-        if (score > 0) return <Badge className="bg-orange-100 text-orange-700 hover:bg-orange-100 border-orange-200">In Progress</Badge>
-        return <Badge variant="outline" className="text-gray-500">Not Started</Badge>
+        if (score >= 80) return <Badge className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100 border-yellow-200">Mastered</Badge>
+        if (score > 0) return <Badge className="bg-orange-100 text-orange-800 hover:bg-orange-100 border-orange-200">In Progress</Badge>
+        return <Badge variant="outline" className="text-[#214444]/60 border-[#214444]/20">Not Started</Badge>
     }
 
     return (
         <div className="space-y-8">
             {/* Header */}
             <div>
-                <h2 className="text-2xl font-bold tracking-tight">My Learning Path</h2>
-                <p className="text-muted-foreground">
+                <h2 className="text-2xl font-bold tracking-tight text-[#214444]">My Learning Path</h2>
+                <p className="text-[#214444]/70">
                     {standard} Grade • {medium.charAt(0).toUpperCase() + medium.slice(1)} Medium
                 </p>
             </div>
@@ -87,17 +87,17 @@ export function TopicSelection({ standard, medium, subjects, lessonsBySubject }:
             {selectedSubject && (
                 <div className="space-y-4 animate-in fade-in slide-in-from-bottom-4 duration-500">
                     <div className="flex items-center justify-between">
-                        <h3 className="text-xl font-semibold text-gray-800">
+                        <h3 className="text-xl font-semibold text-[#214444]">
                             Chapters in {selectedSubject.name}
                         </h3>
-                        <span className="text-sm text-gray-500">
+                        <span className="text-sm text-[#214444]/60">
                             {currentLessons.length} Chapters
                         </span>
                     </div>
 
                     <div className="grid gap-4">
                         {currentLessons.map((lesson) => (
-                            <Card key={lesson.id} className="hover:shadow-md transition-shadow duration-200">
+                            <Card key={lesson.id} className="hover:shadow-md transition-shadow duration-200 border-[#214444]/10 bg-white">
                                 <CardContent className="p-4 flex items-center justify-between">
                                     <div className="flex items-center gap-4">
                                         <div className={cn("mt-1", getMasteryColor(lesson.mastery_score))}>
@@ -106,11 +106,11 @@ export function TopicSelection({ standard, medium, subjects, lessonsBySubject }:
                                                     <Circle className="w-6 h-6" />}
                                         </div>
                                         <div>
-                                            <h4 className="font-semibold text-base text-gray-900 leading-tight">
+                                            <h4 className="font-semibold text-base text-[#214444] leading-tight">
                                                 {lesson.sequence}. {lesson.name}
                                             </h4>
                                             {lesson.unit_name && (
-                                                <p className="text-xs text-gray-500 mt-1">{lesson.unit_name}</p>
+                                                <p className="text-xs text-[#214444]/50 mt-1">{lesson.unit_name}</p>
                                             )}
                                         </div>
                                     </div>
@@ -124,7 +124,7 @@ export function TopicSelection({ standard, medium, subjects, lessonsBySubject }:
                                             onClick={() => router.push(`/dashboard/adaptive-learning/practice?lessonId=${lesson.id}`)}
                                             className={cn(
                                                 "gap-2",
-                                                lesson.mastery_score >= 80 ? "bg-green-600 hover:bg-green-700" : "bg-indigo-600 hover:bg-indigo-700"
+                                                lesson.mastery_score >= 80 ? "bg-[#214444] hover:bg-[#214444]/90 text-[#EFE8D8]" : "bg-teal-700 hover:bg-teal-800 text-white"
                                             )}
                                         >
                                             <Play className="w-3 h-3" />

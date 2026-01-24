@@ -69,7 +69,7 @@ export function AppSidebar({ userRole = 'student', isOpen, onClose }: { userRole
     return (
         <>
             <div className={cn(
-                "h-screen w-64 bg-white border-r border-gray-100 flex flex-col transition-all duration-300 fixed left-0 top-0 z-40 hidden md:flex"
+                "h-screen w-64 bg-[#214444] border-r border-[#EFE8D8]/10 flex flex-col transition-all duration-300 fixed left-0 top-0 z-40 hidden md:flex"
             )}>
                 <SidebarContent pathname={pathname} userRole={userRole} navItems={navItems} />
             </div>
@@ -90,7 +90,7 @@ export function AppSidebar({ userRole = 'student', isOpen, onClose }: { userRole
                             animate={{ x: 0 }}
                             exit={{ x: "-100%" }}
                             transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-                            className="fixed inset-y-0 left-0 w-64 bg-white z-50 md:hidden shadow-xl"
+                            className="fixed inset-y-0 left-0 w-64 bg-[#214444] z-50 md:hidden shadow-xl"
                         >
                             <div className="absolute top-2 right-2">
                                 <Button variant="ghost" size="icon" onClick={onClose}><X className="w-5 h-5" /></Button>
@@ -108,52 +108,24 @@ function SidebarContent({ pathname, userRole, navItems }: { pathname: string, us
     const isTeacher = userRole === 'teacher'
     const isParent = userRole === 'parent'
 
-    // Theme colors
     const getTheme = () => {
-        if (isTeacher) return {
-            border: "border-indigo-100",
-            bg: "bg-indigo-50",
-            text: "text-indigo-900",
-            icon: "text-indigo-600",
-            gradient: "bg-gradient-to-r from-indigo-900 to-indigo-600",
-            subtext: "text-indigo-400"
-        }
-        if (isParent) return {
-            border: "border-emerald-100",
-            bg: "bg-emerald-50",
-            text: "text-emerald-900",
-            icon: "text-emerald-600",
-            gradient: "bg-gradient-to-r from-emerald-900 to-emerald-600",
-            subtext: "text-emerald-400"
-        }
+        // Unified Deep Green Theme overrides role-based colors
         return {
-            border: "border-gray-50",
-            bg: "bg-blue-50",
-            text: "text-blue-900",
-            icon: "text-blue-600",
-            gradient: "bg-gradient-to-r from-blue-900 to-blue-600",
-            subtext: "text-gray-400"
+            bg: "bg-[#214444]",
+            text: "text-[#EFE8D8]",
+            activeBg: "bg-[#EFE8D8]",
+            activeText: "text-[#214444]",
+            hover: "hover:bg-[#EFE8D8]/10 hover:text-[#EFE8D8]"
         }
     }
 
-    const theme = getTheme()
-
     return (
-        <div className="flex flex-col h-full">
-            <div className={cn(
-                "p-6 border-b",
-                userRole === 'teacher' ? "border-indigo-100 bg-gradient-to-br from-indigo-50/50 to-transparent" :
-                    userRole === 'parent' ? "border-emerald-100 bg-gradient-to-br from-emerald-50/50 to-transparent" :
-                        "border-gray-50"
-            )}>
-                <h1 className={cn(
-                    "text-xl font-bold bg-clip-text text-transparent",
-                    theme.gradient
-                )}>Quasar</h1>
-                <span className={cn(
-                    "text-xs font-medium uppercase tracking-wider",
-                    theme.subtext
-                )}>{userRole} Portal</span>
+        <div className="flex flex-col h-full bg-[#214444] text-[#EFE8D8]">
+            <div className="p-6 border-b border-[#EFE8D8]/10">
+                <h1 className="text-2xl font-bold text-[#EFE8D8]">MASTREE</h1>
+                <span className="text-xs font-medium uppercase tracking-wider text-[#EFE8D8]/60">
+                    {userRole} Portal
+                </span>
             </div>
 
             <div className="flex-1 py-6 px-4 space-y-1 overflow-y-auto">
@@ -162,16 +134,16 @@ function SidebarContent({ pathname, userRole, navItems }: { pathname: string, us
                     return (
                         <Link key={item.href} href={item.href}>
                             <div className={cn(
-                                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all",
+                                "flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-200",
                                 isActive
-                                    ? cn(theme.bg, theme.text)
-                                    : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+                                    ? "bg-[#EFE8D8] text-[#214444] shadow-md"
+                                    : "text-[#EFE8D8]/70 hover:bg-[#EFE8D8]/10 hover:text-[#EFE8D8]"
                             )}>
                                 <item.icon className={cn(
                                     "w-4 h-4",
                                     isActive
-                                        ? theme.icon
-                                        : "text-gray-400"
+                                        ? "text-[#214444]"
+                                        : "text-[#EFE8D8]/70 group-hover:text-[#EFE8D8]"
                                 )} />
                                 {item.label}
                             </div>
@@ -180,9 +152,9 @@ function SidebarContent({ pathname, userRole, navItems }: { pathname: string, us
                 })}
             </div>
 
-            <div className="p-4 border-t border-gray-50">
+            <div className="p-4 border-t border-[#EFE8D8]/10">
                 <form action={signout}>
-                    <Button variant="ghost" className="w-full justify-start text-red-600 hover:text-red-700 hover:bg-red-50 gap-3">
+                    <Button variant="ghost" className="w-full justify-start text-[#EFE8D8]/70 hover:text-[#EFE8D8] hover:bg-[#EFE8D8]/10 gap-3">
                         <LogOut className="w-4 h-4" />
                         Sign Out
                     </Button>

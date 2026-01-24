@@ -100,15 +100,15 @@ function StudentDashboard({ profile, activeSession }: { profile: any, activeSess
             )}
 
             {/* Welcome Banner */}
-            <div className="bg-gradient-to-r from-blue-900 to-indigo-900 rounded-2xl p-8 text-white shadow-xl relative overflow-hidden">
+            <div className="bg-gradient-to-r from-[#214444] to-teal-800 rounded-2xl p-8 text-[#EFE8D8] shadow-xl relative overflow-hidden">
                 <div className="relative z-10">
                     <h1 className="text-3xl font-bold mb-2">Welcome, {profile?.full_name?.split(' ')[0]}!</h1>
-                    <p className="text-blue-100 max-w-xl">
+                    <p className="text-[#EFE8D8]/80 max-w-xl">
                         Ready to start your learning journey? Explore your dashboard to get started.
                     </p>
                 </div>
-                <div className="absolute right-0 top-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-                <div className="absolute right-20 bottom-0 w-32 h-32 bg-blue-500/20 rounded-full blur-2xl translate-y-1/2" />
+                <div className="absolute right-0 top-0 w-64 h-64 bg-[#EFE8D8]/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
+                <div className="absolute right-20 bottom-0 w-32 h-32 bg-teal-500/20 rounded-full blur-2xl translate-y-1/2" />
             </div>
 
             {/* Stats Grid */}
@@ -162,28 +162,28 @@ function TeacherDashboard({ profile, classes }: { profile: any, classes: any[] }
     return (
         <div className="space-y-8">
             {/* Welcome Banner - Teacher themed */}
-            <div className="bg-gradient-to-r from-indigo-900 to-purple-900 rounded-2xl p-8 text-white shadow-xl relative overflow-hidden">
+            <div className="bg-gradient-to-r from-[#214444] to-teal-900 rounded-2xl p-8 text-[#EFE8D8] shadow-xl relative overflow-hidden">
                 <div className="relative z-10">
                     <h1 className="text-3xl font-bold mb-2">Welcome, {profile?.full_name?.split(' ')[0]}!</h1>
-                    <p className="text-indigo-100 max-w-xl">
+                    <p className="text-[#EFE8D8]/80 max-w-xl">
                         Ready to manage your classroom? Create your first class or assignment to get started.
                     </p>
                     <div className="flex gap-2 mt-4">
                         {classes.length > 0 ? (
                             classes.slice(0, 3).map((cls: any) => (
-                                <span key={cls.id} className="px-3 py-1 bg-white/10 rounded-full text-sm font-medium">
+                                <span key={cls.id} className="px-3 py-1 bg-[#EFE8D8]/10 rounded-full text-sm font-medium">
                                     {cls.name}
                                 </span>
                             ))
                         ) : (
-                            <span className="px-3 py-1 bg-white/5 rounded-full text-sm font-medium italic opacity-70">
+                            <span className="px-3 py-1 bg-[#EFE8D8]/5 rounded-full text-sm font-medium italic opacity-70">
                                 No classes created yet
                             </span>
                         )}
                     </div>
                 </div>
-                <div className="absolute right-0 top-0 w-64 h-64 bg-white/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-                <div className="absolute right-20 bottom-0 w-32 h-32 bg-purple-500/20 rounded-full blur-2xl translate-y-1/2" />
+                <div className="absolute right-0 top-0 w-64 h-64 bg-[#EFE8D8]/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
+                <div className="absolute right-20 bottom-0 w-32 h-32 bg-teal-600/20 rounded-full blur-2xl translate-y-1/2" />
             </div>
 
             {/* Live Session Starter Link */}
@@ -341,9 +341,9 @@ function ParentDashboard({ profile, students }: { profile: any, students: any[] 
 
 function StatsCard({ title, value, icon: Icon, subtext, trend, trendUp, color = 'blue' }: any) {
     const colors = {
-        blue: 'text-blue-900',
-        indigo: 'text-indigo-900',
-        emerald: 'text-emerald-900'
+        blue: 'text-[#214444]',
+        indigo: 'text-[#214444]',
+        emerald: 'text-[#214444]'
     }
     return (
         <Card className="border-gray-100 bg-white/50 backdrop-blur-sm hover:shadow-md transition-all">
@@ -374,11 +374,11 @@ function QuickActionCard({ title, description, icon: Icon, href }: any) {
             <Card className="border-gray-100 bg-white hover:shadow-lg hover:border-indigo-200 transition-all cursor-pointer group">
                 <CardContent className="p-6">
                     <div className="flex items-start gap-4">
-                        <div className="p-3 rounded-xl bg-indigo-50 group-hover:bg-indigo-100 transition-colors">
-                            <Icon className="w-6 h-6 text-indigo-600" />
+                        <div className="p-3 rounded-xl bg-[#214444]/5 group-hover:bg-[#214444]/10 transition-colors">
+                            <Icon className="w-6 h-6 text-[#214444]" />
                         </div>
                         <div>
-                            <h3 className="font-semibold text-gray-900 group-hover:text-indigo-900 transition-colors">{title}</h3>
+                            <h3 className="font-semibold text-gray-900 group-hover:text-[#214444] transition-colors">{title}</h3>
                             <p className="text-sm text-gray-500 mt-1">{description}</p>
                         </div>
                     </div>
