@@ -46,7 +46,7 @@ export default async function StartHomeworkPage() {
             .from('lessons')
             .select('id, name, subjects(name)')
             .gt('id', latestPracticed.lesson_id) // Simple ID progression for now
-            .eq('subject_id', (latestPracticed.lessons as any)?.subjects?.id) // Keep same subject
+            .eq('subject_id', latestPracticed.lessons?.subjects?.id) // Keep same subject
             .order('id', { ascending: true })
             .limit(1)
             .single()
@@ -95,8 +95,8 @@ export default async function StartHomeworkPage() {
     }
 
     const currentTopicId = nextLessonToLearn?.id || weakestTopic?.lesson_id || fallbackLesson?.id || masteryData?.[0]?.lesson_id
-    const currentTopicName = nextLessonToLearn?.name || (weakestTopic?.lessons as any)?.name || fallbackLesson?.name || (masteryData?.[0]?.lessons as any)?.name || "Today's Topic"
-    const currentSubject = (nextLessonToLearn?.subjects as any)?.name || (weakestTopic?.lessons as any)?.subjects?.name || (fallbackLesson?.subjects as any)?.name || "General"
+    const currentTopicName = nextLessonToLearn?.name ?? weakestTopic?.lessons?.name ?? fallbackLesson?.name ?? masteryData?.[0]?.lessons?.name ?? "Today's Topic"
+    const currentSubject = nextLessonToLearn?.subjects?.name ?? weakestTopic?.lessons?.subjects?.name ?? fallbackLesson?.subjects?.name ?? "General"
 
     return (
         <div className="max-w-xl mx-auto py-12 px-4">
@@ -148,7 +148,7 @@ export default async function StartHomeworkPage() {
                                 <span className="text-xs text-gray-400">Review</span>
                             </div>
                             <p className="font-semibold text-gray-800">
-                                {reviewTopic ? (reviewTopic.lessons as any)?.name : "Spaced Repetition"}
+                                {reviewTopic ? reviewTopic.lessons?.name : "Spaced Repetition"}
                             </p>
                             <p className="text-sm text-gray-500">
                                 {reviewTopic
@@ -172,7 +172,7 @@ export default async function StartHomeworkPage() {
                                 <span className="text-xs text-gray-400">Foundation</span>
                             </div>
                             <p className="font-semibold text-gray-800">
-                                {remedialTopic ? (remedialTopic.lessons as any)?.name : "Core Concepts"}
+                                {remedialTopic ? remedialTopic.lessons?.name : "Core Concepts"}
                             </p>
                             <p className="text-sm text-gray-500">Strengthening prerequisites</p>
                         </div>

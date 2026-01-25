@@ -198,7 +198,7 @@ export default async function AssignmentsPage() {
                                             </div>
                                             <div>
                                                 <p className="font-medium text-gray-800">
-                                                    {(hw.topic_lesson as any)?.name || 'Practice Session'}
+                                                    {hw.topic_lesson?.name ?? 'Practice Session'}
                                                 </p>
                                                 <p className="text-xs text-gray-400">
                                                     {formatDate(date)}

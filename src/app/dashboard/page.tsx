@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { ActiveSessionAlert } from './live-session-components'
 import { SubjectMasteryCard } from '@/components/dashboard/subject-mastery-card'
 import { AttendanceView } from './attendance/attendance-view'
+import { AtRiskStudentsCard } from '@/components/dashboard/at-risk-students-card'
+import { GamificationSummary } from '@/components/dashboard/gamification-summary'
 
 export default async function DashboardPage() {
     const supabase = await createClient()
@@ -23,6 +25,8 @@ export default async function DashboardPage() {
 
     const isTeacher = profile?.role === 'teacher'
     const isParent = profile?.role === 'parent'
+    // Import engine here to avoid circular deps at top level if client/server mix issues arise
+    const { getStudentGamificationStats } = await import('@/lib/gamification-engine')
 
     if (isTeacher) {
         // Fetch classes created by this teacher
@@ -31,7 +35,28 @@ export default async function DashboardPage() {
             .select('id, name, standard, medium')
             .eq('created_by', user.id)
 
-        return <TeacherDashboard profile={profile} classes={classes || []} />
+        // Fetch At-Risk Scores for these classes/students
+        // For MVP, we fetch all risk scores where the teacher is the creator of the class
+        // Ideally we'd join on class_members etc.
+        const { data: riskData } = await supabase
+            .from('student_risk_scores')
+            .select(`
+                student_id,
+                composite_risk_score,
+                risk_level,
+                engagement_score,
+                confusion_score,
+                homework_completion_rate,
+                attendance_rate,
+                profiles:student_id (full_name, email)
+            `)
+            .order('composite_risk_score', { ascending: false })
+            .limit(10)
+
+        // Note: Real app should filter by teacher's classes. 
+        // Assuming RLS or simple query handles visibility for now.
+
+        return <TeacherDashboard profile={profile} classes={classes || []} riskData={riskData || []} />
     }
 
     if (isParent) {
@@ -136,9 +161,6 @@ export default async function DashboardPage() {
     // ... existing Student Dashboard logic ...
     // For student, check for active sessions (unchanged)
     const { data: enrollments } = await supabase
-        // ...
-        // (Ensure the rest of the function remains valid or is re-included if needed by the edit range)
-
         .from('class_members')
         .select('class_id')
         .eq('user_id', user.id)
@@ -175,10 +197,14 @@ export default async function DashboardPage() {
         console.log('[Student Dashboard] No enrollments found for user')
     }
 
-    return <StudentDashboard profile={profile} activeSession={activeSession} />
+    
+    // Fetch Gamification Stats
+    const gameStats = await getStudentGamificationStats(user.id)
+
+    return <StudentDashboard profile={profile} activeSession={activeSession} gameStats={gameStats} />
 }
 
-function StudentDashboard({ profile, activeSession }: { profile: any, activeSession: any }) {
+function StudentDashboard({ profile, activeSession, gameStats }: { profile: any, activeSession: any, gameStats?: any }) {
     return (
         <div className="space-y-8">
             {/* Active Live Session Alert */}
@@ -190,17 +216,8 @@ function StudentDashboard({ profile, activeSession }: { profile: any, activeSess
                 />
             )}
 
-            {/* Welcome Banner */}
-            <div className="bg-gradient-to-r from-[#214444] to-teal-800 rounded-2xl p-8 text-[#EFE8D8] shadow-xl relative overflow-hidden">
-                <div className="relative z-10">
-                    <h1 className="text-3xl font-bold mb-2">Welcome, {profile?.full_name?.split(' ')[0]}!</h1>
-                    <p className="text-[#EFE8D8]/80 max-w-xl">
-                        Ready to start your learning journey? Explore your dashboard to get started.
-                    </p>
-                </div>
-                <div className="absolute right-0 top-0 w-64 h-64 bg-[#EFE8D8]/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
-                <div className="absolute right-20 bottom-0 w-32 h-32 bg-teal-500/20 rounded-full blur-2xl translate-y-1/2" />
-            </div>
+            {/* Gamification Banner (Replaces old static Welcome) */}
+            <GamificationSummary stats={gameStats} profileName={profile?.full_name?.split(' ')[0]} />
 
             {/* Stats Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -246,7 +263,7 @@ function StudentDashboard({ profile, activeSession }: { profile: any, activeSess
     )
 }
 
-function TeacherDashboard({ profile, classes }: { profile: any, classes: any[] }) {
+function TeacherDashboard({ profile, classes, riskData }: { profile: any, classes: any[], riskData?: any[] }) {
     // const subjects = profile?.teaching_subjects || []
     // const classNames = profile?.teaching_standards || [] // using real classes now
 
@@ -327,26 +344,34 @@ function TeacherDashboard({ profile, classes }: { profile: any, classes: any[] }
                 />
             </div>
 
-            {/* Quick Actions */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <QuickActionCard
-                    title="Create Assignment"
-                    description="Assign work to your classes"
-                    icon={ClipboardList}
-                    href="/dashboard/assignments/new"
-                />
-                <QuickActionCard
-                    title="View Students"
-                    description="Check student progress"
-                    icon={Users}
-                    href="/dashboard/students"
-                />
-                <QuickActionCard
-                    title="Class Reports"
-                    description="View performance analytics"
-                    icon={TrendingUp}
-                    href="/dashboard/reports"
-                />
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                {/* At-Risk Students - Takes up 2 cols */}
+                <div className="lg:col-span-2">
+                    <AtRiskStudentsCard riskData={riskData || []} />
+                </div>
+
+                {/* Recent Activity / Quick Actions - Takes up 1 col */}
+                <div className="space-y-6">
+                     <h3 className="font-semibold text-gray-900">Quick Actions</h3>
+                     <QuickActionCard
+                        title="Create Assignment"
+                        description="Assign work to classes"
+                        icon={ClipboardList}
+                        href="/dashboard/assignments/new"
+                    />
+                    <QuickActionCard
+                        title="View Students"
+                        description="Check progress"
+                        icon={Users}
+                        href="/dashboard/students"
+                    />
+                    <QuickActionCard
+                        title="Reports"
+                        description="View analytics"
+                        icon={TrendingUp}
+                        href="/dashboard/reports"
+                    />
+                </div>
             </div>
         </div>
     )

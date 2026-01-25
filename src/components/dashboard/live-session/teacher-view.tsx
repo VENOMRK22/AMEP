@@ -1,4 +1,5 @@
 'use client'
+import { useRealtimeSubscription } from '@/hooks/use-realtime-subscription'
 
 import { useState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
@@ -21,23 +22,68 @@ export default function TeacherSessionView({ session, initialCount }: TeacherSes
     const [isMicOn, setIsMicOn] = useState(false)
     const [isVideoOn, setIsVideoOn] = useState(false)
 
-    useEffect(() => {
-        // Poll for participant count and confusion score
-        const interval = setInterval(async () => {
-            try {
-                const [newCount, newConfusion] = await Promise.all([
-                    getParticipantCount(session.id),
-                    getConfusionAverage(session.id)
-                ])
-                setCount(newCount)
-                setConfusion(newConfusion)
-            } catch (error) {
-                console.error('Failed to update session stats', error)
-            }
-        }, 1000)
+    // Real-time Participant State
+    const [participants, setParticipants] = useState<Record<string, { confusion_score: number, updated_at: string }>>({})
 
-        return () => clearInterval(interval)
+    // Initial Fetch
+    useEffect(() => {
+        const fetchInitialState = async () => {
+            const count = await getParticipantCount(session.id)
+            setCount(count)
+        }
+        fetchInitialState()
     }, [session.id])
+
+    // Subscription
+    useRealtimeSubscription<{ user_id: string, confusion_score: number, updated_at: string }>(
+        'session_participants',
+        `session_id=eq.${session.id}`,
+        (newRecord) => {
+             setParticipants(prev => {
+                const next = { ...prev }
+                next[newRecord.user_id] = { 
+                    confusion_score: newRecord.confusion_score || 0,
+                    updated_at: newRecord.updated_at 
+                }
+                return next
+            })
+            setCount(prev => prev + 1) // Heuristic increment, or rely on derived length if we had full state
+        },
+        (updatedRecord) => {
+            setParticipants(prev => {
+                const next = { ...prev }
+                next[updatedRecord.user_id] = { 
+                    confusion_score: updatedRecord.confusion_score || 0,
+                    updated_at: updatedRecord.updated_at 
+                }
+                return next
+            })
+        },
+        (deletedRecord) => {
+             setParticipants(prev => {
+                const next = { ...prev }
+                delete next[deletedRecord.user_id]
+                return next
+            })
+            setCount(prev => Math.max(0, prev - 1))
+        }
+    )
+
+    // Derived Stats (Recalculate whenever participants change)
+    useEffect(() => {
+        const scores = Object.values(participants)
+        if (scores.length === 0) return
+
+        // Filter for active (recent) signals - e.g. last 60 seconds
+        // For simplicity in this demo, we use all known signals since page load
+        const total = scores.reduce((sum, p) => sum + (p.confusion_score || 0), 0)
+        const avg = Math.round(total / scores.length)
+        
+        if (scores.length > 0) {
+             setConfusion(avg)
+             setCount(scores.length) // Use real count from tracked state
+        }
+    }, [participants])
 
     // Handle Local Camera
     const toggleVideo = async () => {

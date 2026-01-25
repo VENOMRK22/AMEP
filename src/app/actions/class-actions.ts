@@ -173,7 +173,7 @@ export async function joinClassAsStudent(formData: FormData) {
         .single()
 
     if (existingMembership) {
-        const currentClassName = (existingMembership.classes as any)?.name || 'another class'
+        const currentClassName = existingMembership.classes?.name ?? 'another class'
         return { error: `You are already a student in "${currentClassName}". Students can only be in one class at a time. Please leave your current class first.` }
     }
 
@@ -296,7 +296,7 @@ export async function approveTeacher(memberId: string) {
         .eq('id', memberId)
         .single()
 
-    if (!member || (member.classes as any).created_by !== user.id) {
+    if (!member || !member.classes || typeof member.classes !== 'object' || member.classes.created_by !== user.id) {
         return { error: 'Only class owner can approve teachers' }
     }
 
@@ -328,7 +328,7 @@ export async function rejectTeacher(memberId: string) {
         .eq('id', memberId)
         .single()
 
-    if (!member || (member.classes as any).created_by !== user.id) {
+    if (!member || !member.classes || typeof member.classes !== 'object' || member.classes.created_by !== user.id) {
         return { error: 'Only class owner can reject teachers' }
     }
 

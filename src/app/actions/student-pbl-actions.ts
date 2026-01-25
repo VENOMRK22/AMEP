@@ -133,7 +133,7 @@ export async function getStudentProjects(): Promise<StudentProject[]> {
         status: p.status,
         created_at: p.created_at,
         class_id: p.class_id,
-        class_name: (p.classes as any)?.name || 'Unknown Class',
+        class_name: p.classes?.name ?? 'Unknown Class',
         team_id: studentTeams.get(p.id)?.team_id,
         team_name: studentTeams.get(p.id)?.team_name,
         is_new: unreadProjectIds.has(p.id)
@@ -170,7 +170,10 @@ export async function getStudentTeam(projectId: string): Promise<{ team: { id: s
         return { team: null, members: [] }
     }
 
-    const teamData = (matchingMembership as any).project_teams
+    const teamData = matchingMembership?.project_teams
+    if (!teamData || typeof teamData !== 'object') {
+        return { status: 'ERROR', message: 'No team assigned' }
+    }
     const teamId = teamData.id
 
     // Get all team members with their profile info

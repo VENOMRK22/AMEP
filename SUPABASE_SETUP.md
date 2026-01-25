@@ -42,15 +42,20 @@ NEXT_PUBLIC_SCHOOL_SECRET_KEY=mySecretKey123
 ```
 
 ## Step 4: Run the Database Schema (The SQL Part)
-This sets up your "Profiles" table and security rules.
+This sets up your database tables and security rules.
 
 1.  Go back to your Supabase Dashboard.
 2.  Click on the **SQL Editor** icon in the sidebar (looks like a terminal `>_` command prompt).
 3.  Click **+ New Query** (or use the "Untitled query").
-4.  Copy **ALL** the code from the file `supabase_schema.sql` in your VS Code project.
-5.  Paste it into the Supabase SQL Editor.
-6.  Click the big green **RUN** button (bottom right).
-7.  You should see "Success" in the results area.
+4.  **Apply schemas in order**:
+    - Start with **Core**: Copy code from `database/schemas/core/profiles.sql`, paste, and click **RUN**
+    - Then **Curriculum**: Copy from `database/schemas/curriculum/unified_curriculum.sql`, paste, and **RUN**
+    - Then **Features**: Apply each file from `database/schemas/features/` as needed (start with `classes.sql`, `attendance.sql`, etc.)
+    - Then **Security**: Copy from `database/schemas/security/master_permissions.sql`, paste, and **RUN**
+    - Finally **Migrations**: Apply each file from `database/migrations/` in numerical order (001, 002, ...)
+5.  You should see "Success" in the results area for each script.
+
+> 💡 **Tip**: For detailed setup order and dependencies, see `database/README.md`
 
 ## Step 5: Verify It Works
 1.  Go to the **Table Editor** icon (looks like a spreadsheet) in the sidebar.

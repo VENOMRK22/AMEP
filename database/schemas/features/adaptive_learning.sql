@@ -41,6 +41,14 @@ CREATE TABLE IF NOT EXISTS student_mastery (
     streak_count INT DEFAULT 0, -- Correct answers in a row
     total_attempts INT DEFAULT 0,
     
+    -- Phase 1: Decay & Ghost Hunter
+    decay_factor NUMERIC(3,2) DEFAULT 1.0,
+    days_since_practice INT DEFAULT 0,
+    ghost_hunter_active BOOLEAN DEFAULT FALSE,
+    
+    -- Phase 6: Trends
+    difficulty_trend NUMERIC(3,2), -- Tracking if student is handling harder questions
+    
     last_practiced_at TIMESTAMPTZ DEFAULT NOW(),
     
     -- Logical Constraint: Unique per Student + Topic
@@ -58,6 +66,11 @@ CREATE TABLE IF NOT EXISTS activity_logs (
     is_correct BOOLEAN NOT NULL,
     selected_answer TEXT, -- Track what the student chose
     time_taken INT, -- in seconds
+    
+    -- Analytics Context
+    difficulty_level NUMERIC(3,1), -- Snapshot of difficulty at time of attempt
+    lesson_id INT REFERENCES lessons(id) ON DELETE CASCADE,
+    bloom_level TEXT, -- e.g. 'Apply', 'Analyze'
     
     attempted_at TIMESTAMPTZ DEFAULT NOW()
 );

@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { Groq } from "groq-sdk"
 import { revalidatePath } from "next/cache"
+import type { LessonWithSubject, MasteryWithLesson, ProfileData } from "@/types/database"
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
 
@@ -74,8 +75,8 @@ export async function generateAdaptiveHomework(studentId: string, lessonId: numb
 
     // Find most frequent failed lesson
     const failedLessonCounts = new Map<number, number>()
-    recentErrors?.forEach(e => {
-        const lid = (e.questions as any)?.lesson_id
+    recentErrors?.forEach((e: any) => {
+        const lid = e.questions?.lesson_id
         if (lid && lid !== lessonId) {
             failedLessonCounts.set(lid, (failedLessonCounts.get(lid) || 0) + 1)
         }
@@ -106,7 +107,7 @@ export async function generateAdaptiveHomework(studentId: string, lessonId: numb
         topic: lesson.name,
         mastery: masteryScore,
         difficulty: currentDifficulty,
-        reviewTopic: reviewLesson ? (reviewLesson.lessons as any)?.name : 'None',
+        reviewTopic: reviewLesson ? reviewLesson.lessons?.name ?? 'None' : 'None',
         remedialTopic: remedialLesson?.name || 'None'
     })
 
@@ -116,8 +117,8 @@ export async function generateAdaptiveHomework(studentId: string, lessonId: numb
         reviewLesson
             ? generateQuestionsForLesson({
                 id: reviewLesson.lesson_id,
-                name: (reviewLesson.lessons as any)?.name,
-                subjects: (lesson.subjects as any)
+                name: reviewLesson.lessons?.name ?? 'Unknown',
+                subjects: lesson.subjects
             }, 'medium', 3)
             : generateQuestionsForLesson(lesson, currentDifficulty, 3), // Fallback to current topic
         remedialLesson
@@ -182,7 +183,7 @@ export async function generateAdaptiveHomework(studentId: string, lessonId: numb
         homeworkId: homeworkSet.id,
         breakdown: {
             current: { count: currentQuestions.length, topic: lesson.name, difficulty: currentDifficulty },
-            review: { count: reviewQuestions.length, topic: reviewLesson ? (reviewLesson.lessons as any)?.name : lesson.name },
+            review: { count: reviewQuestions.length, topic: reviewLesson ? reviewLesson.lessons?.name ?? lesson.name : lesson.name },
             remedial: { count: remedialQuestions.length, topic: remedialLesson?.name || lesson.name }
         }
     }
@@ -215,8 +216,8 @@ async function generateQuestionsForLesson(
             
             Context:
             - Topic: ${lesson.name}
-            - Subject: ${(lesson.subjects as any)?.name || 'General'}
-            - Standard: ${(lesson.subjects as any)?.standards?.name || 'Standard'}
+            - Subject: ${lesson.subjects?.name ?? 'General'}
+            - Standard: ${lesson.subjects?.standards?.name ?? 'Standard'}
             - Difficulty: ${difficulty.toUpperCase()}
             - Unique Seed: ${uniqueSeed}
             
@@ -341,11 +342,15 @@ export async function submitHomeworkAnswer(
         .eq('id', questionId)
 
     // Update homework set progress
-    const homeworkSet = question.homework_sets as any
+    const homeworkSet = question.homework_sets
+    if (!homeworkSet || typeof homeworkSet !== 'object') {
+        return { status: 'ERROR', message: 'Invalid homework set data' }
+    }
+
     const newAnsweredCount = (homeworkSet.answered_count || 0) + 1
     const newCorrectCount = (homeworkSet.correct_count || 0) + (isCorrect ? 1 : 0)
 
-    const updateData: any = {
+    const updateData: Record<string, any> = {
         answered_count: newAnsweredCount,
         correct_count: newCorrectCount
     }
@@ -451,7 +456,8 @@ export async function getAvailableTopics(studentId: string) {
 
     if (!membership) return []
 
-    const classInfo = membership.classes as any
+    const classInfo = membership.classes
+    if (!classInfo || typeof classInfo !== 'object') return []
 
     // Get subjects and lessons for this standard
     const { data: subjects } = await supabase

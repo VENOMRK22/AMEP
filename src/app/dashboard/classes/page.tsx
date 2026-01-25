@@ -45,17 +45,19 @@ export default async function ClassesPage() {
     if (userRole === 'student') {
         const activeStudentMembership = memberships?.find(m => m.status === 'active' && m.role === 'student')
         if (activeStudentMembership && activeStudentMembership.classes) {
-            redirect(`/dashboard/classes/${(activeStudentMembership.classes as any).id}`)
+            if (activeStudentMembership.classes) {
+                redirect(`/dashboard/classes/${activeStudentMembership.classes.id}`)
+            }
         }
     }
 
     const activeClasses = memberships?.filter(m => m.status === 'active').map(m => ({
-        ...(m.classes as any),
+        ...m.classes,
         myRole: m.role
     })) || []
 
     const pendingClasses = memberships?.filter(m => m.status === 'pending').map(m => ({
-        ...(m.classes as any),
+        ...m.classes,
         myRole: m.role
     })) || []
 

@@ -5,7 +5,7 @@ import { SubjectCard } from "./subject-card"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Play, CheckCircle, Circle, AlertCircle } from "lucide-react"
+import { Play, CheckCircle, Circle, AlertCircle, Lock } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useRouter } from "next/navigation"
 
@@ -22,6 +22,8 @@ type Lesson = {
     sequence: number
     unit_name: string | null
     mastery_score: number
+    isLocked?: boolean
+    missingPrereqs?: string[]
 }
 
 interface TopicSelectionProps {
@@ -97,38 +99,54 @@ export function TopicSelection({ standard, medium, subjects, lessonsBySubject }:
 
                     <div className="grid gap-4">
                         {currentLessons.map((lesson) => (
-                            <Card key={lesson.id} className="hover:shadow-md transition-shadow duration-200 border-[#214444]/10 bg-white">
+                            <Card key={lesson.id} className={cn(
+                                "transition-all duration-200 border-[#214444]/10 bg-white",
+                                lesson.isLocked ? "opacity-75 bg-gray-50 border-dashed" : "hover:shadow-md"
+                            )}>
                                 <CardContent className="p-4 flex items-center justify-between">
                                     <div className="flex items-center gap-4">
-                                        <div className={cn("mt-1", getMasteryColor(lesson.mastery_score))}>
-                                            {lesson.mastery_score >= 80 ? <CheckCircle className="w-6 h-6" /> :
-                                                lesson.mastery_score > 0 ? <AlertCircle className="w-6 h-6" /> :
-                                                    <Circle className="w-6 h-6" />}
+                                        <div className={cn("mt-1", lesson.isLocked ? "text-gray-400" : getMasteryColor(lesson.mastery_score))}>
+                                            {lesson.isLocked ? <Lock className="w-6 h-6" /> :
+                                                lesson.mastery_score >= 80 ? <CheckCircle className="w-6 h-6" /> :
+                                                    lesson.mastery_score > 0 ? <AlertCircle className="w-6 h-6" /> :
+                                                        <Circle className="w-6 h-6" />}
                                         </div>
                                         <div>
-                                            <h4 className="font-semibold text-base text-[#214444] leading-tight">
+                                            <h4 className={cn("font-semibold text-base leading-tight", lesson.isLocked ? "text-gray-500" : "text-[#214444]")}>
                                                 {lesson.sequence}. {lesson.name}
                                             </h4>
-                                            {lesson.unit_name && (
-                                                <p className="text-xs text-[#214444]/50 mt-1">{lesson.unit_name}</p>
+                                            {lesson.isLocked ? (
+                                                <p className="text-xs text-red-500 mt-1 font-medium flex gap-1 items-center">
+                                                    Required: {lesson.missingPrereqs?.[0]} {lesson.missingPrereqs && lesson.missingPrereqs.length > 1 && `+${lesson.missingPrereqs.length - 1} more`}
+                                                </p>
+                                            ) : (
+                                                lesson.unit_name && (
+                                                    <p className="text-xs text-[#214444]/50 mt-1">{lesson.unit_name}</p>
+                                                )
                                             )}
                                         </div>
                                     </div>
 
                                     <div className="flex items-center gap-4">
                                         <div className="hidden sm:block">
-                                            {getMasteryBadge(lesson.mastery_score)}
+                                            {!lesson.isLocked && getMasteryBadge(lesson.mastery_score)}
+                                            {lesson.isLocked && <Badge variant="outline" className="bg-gray-100 text-gray-500 border-gray-200">Locked</Badge>}
                                         </div>
                                         <Button
                                             size="sm"
+                                            disabled={lesson.isLocked}
                                             onClick={() => router.push(`/dashboard/adaptive-learning/practice?lessonId=${lesson.id}`)}
                                             className={cn(
                                                 "gap-2",
-                                                lesson.mastery_score >= 80 ? "bg-[#214444] hover:bg-[#214444]/90 text-[#EFE8D8]" : "bg-teal-700 hover:bg-teal-800 text-white"
+                                                lesson.isLocked 
+                                                    ? "bg-gray-200 text-gray-400 hover:bg-gray-200 cursor-not-allowed"
+                                                    : lesson.mastery_score >= 80 
+                                                        ? "bg-[#214444] hover:bg-[#214444]/90 text-[#EFE8D8]" 
+                                                        : "bg-teal-700 hover:bg-teal-800 text-white"
                                             )}
                                         >
-                                            <Play className="w-3 h-3" />
-                                            {lesson.mastery_score > 0 ? "Continue" : "Start"}
+                                            {lesson.isLocked ? <Lock className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                                            {lesson.isLocked ? "Locked" : lesson.mastery_score > 0 ? "Continue" : "Start"}
                                         </Button>
                                     </div>
                                 </CardContent>

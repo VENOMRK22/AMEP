@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useRealtimeSubscription } from '@/hooks/use-realtime-subscription'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -25,26 +26,30 @@ export function TeamChat({ teamId, initialMessages, currentUserId }: TeamChatPro
     const scrollRef = useRef<HTMLDivElement>(null)
     const lastMessageRef = useRef<number>(messages.length)
 
-    // Poll for new messages every 3 seconds
-    useEffect(() => {
-        const interval = setInterval(async () => {
-            if (isRefreshing) return
-            setIsRefreshing(true)
-            try {
-                const updatedMessages = await getTeamMessages(teamId)
-                // Only update if count changed (basic check, can be improved)
-                if (updatedMessages.length !== messages.length || (updatedMessages.length > 0 && messages.length > 0 && updatedMessages[updatedMessages.length - 1].id !== messages[messages.length - 1].id)) {
-                    setMessages(updatedMessages)
-                }
-            } catch (e) {
-                // silent fail on poll
-            } finally {
-                setIsRefreshing(false)
-            }
-        }, 3000)
+    // Subscribe to real-time updates
+    useRealtimeSubscription<TeamMessage>(
+        'team_messages',
+        `team_id=eq.${teamId}`,
+        (newMessage) => setMessages(prev => [...prev, newMessage]),
+        (updatedMessage) => setMessages(prev => prev.map(m => m.id === updatedMessage.id ? updatedMessage : m)),
+        (deletedMessage) => setMessages(prev => prev.filter(m => m.id !== deletedMessage.id))
+    )
 
-        return () => clearInterval(interval)
-    }, [teamId, isRefreshing, messages.length])
+    // Initial fetch
+    useEffect(() => {
+        const fetchMessages = async () => {
+            const { data } = await supabase
+                .from('team_messages')
+                .select('*')
+                .eq('team_id', teamId)
+                .order('created_at', { ascending: true })
+            
+            if (data) {
+                setMessages(data)
+            }
+        }
+        fetchMessages()
+    }, [teamId])
 
 
     // Auto-scroll to bottom on new messages

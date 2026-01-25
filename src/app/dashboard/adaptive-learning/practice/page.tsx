@@ -3,7 +3,8 @@ import { redirect } from "next/navigation"
 import { PracticeSession } from "@/components/adaptive-learning/practice-session"
 import { getNextQuestion } from "@/app/actions/adaptive-learning-actions"
 import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Lock } from "lucide-react"
+import { checkPrerequisites } from "@/lib/prerequisite-validator"
 import { Button } from "@/components/ui/button"
 
 export const dynamic = 'force-dynamic'
@@ -26,6 +27,39 @@ export default async function PracticePage({ searchParams }: any) {
 
     if (!user) {
         redirect("/login")
+    }
+
+    // Check Prerequisites
+    const accessCheck = await checkPrerequisites(user.id, lessonId)
+    
+    if (!accessCheck.canAccess) {
+        return (
+            <div className="min-h-screen grid place-items-center bg-gray-50 p-4">
+                <div className="max-w-md w-full bg-white p-8 rounded-xl shadow-lg text-center">
+                    <div className="mx-auto w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mb-4">
+                        <Lock className="w-8 h-8 text-red-600" />
+                    </div>
+                    <h1 className="text-2xl font-bold text-gray-900 mb-2">Lesson Locked</h1>
+                    <p className="text-gray-500 mb-6">
+                        You need to master the following prerequisites before accessing this lesson:
+                    </p>
+                    <div className="bg-red-50 text-red-700 p-4 rounded-lg mb-6 text-sm text-left space-y-2">
+                        {accessCheck.missingPrereqs.map((p, i) => (
+                            <div key={i} className="flex justify-between font-medium">
+                                <span>{p.lessonName}</span>
+                                <span>{Math.round(p.currentScore)} / {p.requiredScore}%</span>
+                            </div>
+                        ))}
+                    </div>
+                    <Link href="/dashboard/adaptive-learning">
+                        <Button className="w-full">
+                            <ArrowLeft className="w-4 h-4 mr-2" />
+                            Back to Learning Path
+                        </Button>
+                    </Link>
+                </div>
+            </div>
+        )
     }
 
     // Fetch Initial Question using the Engine (triggers AI if DB empty)

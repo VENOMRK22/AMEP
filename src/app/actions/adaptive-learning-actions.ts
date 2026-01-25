@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { Groq } from "groq-sdk"
 import { revalidatePath } from "next/cache"
+import type { LessonWithSubject } from "@/types/database"
 
 const groq = new Groq({ apiKey: process.env.GROQ_API_KEY })
 
@@ -59,8 +60,8 @@ export async function getNextQuestion(studentId: string, lessonId: number, previ
 
     const context: QuestionContext = {
         topic: lesson.name,
-        subject: (lesson.subjects as any)?.name,
-        standard: (lesson.subjects as any)?.standards?.name,
+        subject: lesson.subjects?.name ?? 'General',
+        standard: lesson.subjects?.standards?.name ?? 'Standard',
         difficulty: targetDifficulty,
         bloom: targetBloom
     }
@@ -286,7 +287,25 @@ export async function submitAnswer(studentId: string, questionId: string, select
 
     const isCorrect = correctAnswer === selectedAnswer
 
-    // Update Mastery Score
+    // Fetch recent activity history for weighted average calculation
+    const { data: recentAttempts } = await supabase
+        .from('activity_logs')
+        .select('is_correct, difficulty_level, attempted_at')
+        .eq('student_id', studentId)
+        .eq('lesson_id', lessonId)
+        .order('attempted_at', { ascending: false })
+        .limit(20)
+
+    // Import mastery calculation functions
+    const { calculateWeightedMastery, calculateDecay, getGhostHunterStatus } = await import('@/lib/mastery-formula')
+
+    // Calculate new mastery score using weighted average
+    const newScore = calculateWeightedMastery(
+        recentAttempts || [],
+        { isCorrect, difficulty: difficulty || 0.5 }
+    )
+
+    // Get current mastery record for decay calculation
     const { data: mastery } = await supabase
         .from('student_mastery')
         .select('*')
@@ -294,34 +313,71 @@ export async function submitAnswer(studentId: string, questionId: string, select
         .eq('lesson_id', lessonId)
         .single()
 
-    let newScore = mastery?.current_mastery_score || 0
-    let newStreak = mastery?.streak_count || 0
+    // Calculate days since last practice for decay
+    const daysSinceLastPractice = mastery?.last_practiced_at
+        ? Math.floor((Date.now() - new Date(mastery.last_practiced_at).getTime()) / (1000 * 60 * 60 * 24))
+        : 0
 
+    // Apply exponential decay if topic hasn't been practiced recently
+    const decayFactor = calculateDecay(daysSinceLastPractice)
+    const finalScore = Math.max(Math.min(newScore * decayFactor, 100), 0)
+
+    // Get Ghost Hunter status
+    const ghostStatus = getGhostHunterStatus(decayFactor)
+    const isGhostHunterActive = ghostStatus.level !== 'NONE'
+
+    // Update streak count
+    let newStreak = mastery?.streak_count || 0
     if (isCorrect) {
-        const difficultyMultiplier = difficulty || 0.5
-        newScore = Math.min(newScore + (10 * difficultyMultiplier), 100)
         newStreak += 1
     } else {
-        newScore = Math.max(newScore - 5, 0)
         newStreak = 0
     }
 
-    // Upsert Mastery
+    // Upsert Mastery with new formula
     const { error: masteryError } = await supabase
         .from('student_mastery')
         .upsert({
             student_id: studentId,
             lesson_id: lessonId,
-            current_mastery_score: newScore,
+            current_mastery_score: finalScore,
+            decay_factor: decayFactor,
+            days_since_practice: daysSinceLastPractice,
+            ghost_hunter_active: isGhostHunterActive,
             streak_count: newStreak,
+            total_attempts: (mastery?.total_attempts || 0) + 1,
             last_practiced_at: new Date().toISOString()
         }, { onConflict: 'student_id, lesson_id' })
 
     if (masteryError) console.error("Mastery Update Error:", masteryError)
 
+    // Log the attempt with difficulty level
+    const { error: logError } = await supabase
+        .from('activity_logs')
+        .insert({
+            student_id: studentId,
+            question_id: questionId,
+            lesson_id: lessonId,
+            is_correct: isCorrect,
+            selected_answer: selectedAnswer,
+            difficulty_level: difficulty,
+            attempted_at: new Date().toISOString()
+        })
+
+    if (logError) console.error("Activity Log Error:", logError)
+
     // Clear Cache
     revalidatePath('/dashboard/adaptive-learning/practice')
 
-    console.log(`[Action] Mastery updated. New score: ${newScore}`)
-    return { status: 'OK', isCorrect, newScore }
+    console.log(`[Action] Mastery updated. New score: ${finalScore}, Decay: ${decayFactor}, Ghost Hunter: ${isGhostHunterActive}`)
+
+    return {
+        status: 'OK',
+        isCorrect,
+        newScore: finalScore,
+        decayFactor,
+        ghostHunterStatus: ghostStatus,
+        streakCount: newStreak
+    }
 }
+

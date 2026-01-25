@@ -109,7 +109,7 @@ export async function getClassMasteryOverview(teacherId: string, classId?: strin
     // Find top lesson by practice count
     const lessonCounts = new Map<string, { name: string, count: number }>()
     masteryRecords.forEach(r => {
-        const lessonName = (r.lessons as any)?.name || 'Unknown'
+        const lessonName = r.lessons?.name ?? 'Unknown'
         const current = lessonCounts.get(lessonName) || { name: lessonName, count: 0 }
         current.count++
         lessonCounts.set(lessonName, current)
@@ -270,7 +270,7 @@ export async function getLessonMasteryHeatmap(teacherId: string, classId?: strin
     const uniqueStudents = new Map<string, string>()
     members.forEach(m => {
         if (m.profiles && !uniqueStudents.has(m.user_id)) {
-            uniqueStudents.set(m.user_id, (m.profiles as any).full_name || 'Unknown')
+            uniqueStudents.set(m.user_id, m.profiles?.full_name ?? 'Unknown')
         }
     })
 
@@ -294,7 +294,7 @@ export async function getLessonMasteryHeatmap(teacherId: string, classId?: strin
     const lessonMap = new Map<number, string>()
     masteryRecords.forEach(r => {
         if (!lessonMap.has(r.lesson_id)) {
-            lessonMap.set(r.lesson_id, (r.lessons as any)?.name || `Lesson ${r.lesson_id}`)
+            lessonMap.set(r.lesson_id, r.lessons?.name ?? `Lesson ${r.lesson_id}`)
         }
     })
 

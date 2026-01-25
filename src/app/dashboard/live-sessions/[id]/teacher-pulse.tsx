@@ -1,4 +1,5 @@
 'use client'
+import { useRealtimeSubscription } from '@/hooks/use-realtime-subscription'
 
 import { useState, useEffect } from 'react'
 import { getClassPulse } from '../actions'
@@ -33,41 +34,18 @@ export function TeacherPulseSpeedometer({
     }
 
     useEffect(() => {
-        // Initial Fetch
-        fetchPulse()
+        fetchPulse() // Initial fetch
+    }, [sessionId])
 
-        if (!channel) return
-
-        // 1. Setup Supabase Realtime Subscription (Database Events)
-        // Reuse existing channel from PresenceProvider
-        console.log('⚡ [Pulse] Attaching postgres_changes listener to shared channel')
-
-        const subscription = channel
-            .on(
-                'postgres_changes',
-                {
-                    event: '*',
-                    schema: 'public',
-                    table: 'live_session_signals',
-                    filter: `session_id=eq.${sessionId}`
-                },
-                (payload: any) => {
-                    console.log('⚡ [Realtime] signal received:', payload)
-                    fetchPulse()
-                }
-            )
-        // Note: We don't call .subscribe() here because the channel is already managed by PresenceProvider
-
-        // 2. Polling Fallback (5 seconds)
-        const interval = setInterval(fetchPulse, 5000)
-
-        return () => {
-            // Clean up: We should ideally unbind the specific listener, but Supabase JS 
-            // doesn't have a clean 'off' for a specific postgres_changes binding easily without ref.
-            // Since the parent component unmounts and kills the channel, this is acceptable.
-            clearInterval(interval)
+    // Replace polling/manual sub with hook
+    useRealtimeSubscription(
+        'live_session_signals',
+        `session_id=eq.${sessionId}`,
+        (payload) => {
+             console.log('⚡ [Realtime] signal received:', payload)
+             fetchPulse()
         }
-    }, [sessionId, channel])
+    )
 
     // Logic Zones
     let zoneColor = 'text-yellow-600'

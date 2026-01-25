@@ -36,6 +36,8 @@ export function PracticeSession({ studentId, lessonId, initialQuestion, initialM
     const [selectedOption, setSelectedOption] = useState<string | null>(null)
     const [isCorrect, setIsCorrect] = useState<boolean | null>(null)
     const [masteryProgress, setMasteryProgress] = useState(initialMastery)
+    const [decayFactor, setDecayFactor] = useState<number>(1.0)
+    const [ghostHunterStatus, setGhostHunterStatus] = useState<any | null>(null)
     const [isPending, startTransition] = useTransition()
 
     // Track previous questions to avoid repetition (keep last 10)
@@ -99,6 +101,8 @@ export function PracticeSession({ studentId, lessonId, initialQuestion, initialM
             console.log("Submit Response:", response)
             if (response.status === 'OK') {
                 setMasteryProgress(response.newScore)
+                if (response.decayFactor !== undefined) setDecayFactor(response.decayFactor)
+                if (response.ghostHunterStatus) setGhostHunterStatus(response.ghostHunterStatus)
             }
         }
     }

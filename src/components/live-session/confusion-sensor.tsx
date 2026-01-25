@@ -41,7 +41,7 @@ export function ConfusionSensor({
 
             const savedStatus = sessionStorage.getItem(`status_${sessionId}`)
             if (savedStatus) {
-                setStatus(savedStatus as any)
+                setStatus(savedStatus as 'confused' | 'neutral' | 'following')
                 setIsCalibrating(false) // Skip calibration if we have a status (it will silently re-calibrate in bg)
             }
         }

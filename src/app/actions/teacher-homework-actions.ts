@@ -144,8 +144,8 @@ export async function getRecentHomeworkActivity(teacherId: string, limit = 10) {
 
     return history?.map(h => ({
         id: h.id,
-        studentName: (h.profiles as any)?.full_name || 'Unknown Student',
-        topic: (h.lessons as any)?.name || 'General Practice',
+        studentName: h.profiles?.full_name ?? 'Unknown Student',
+        topic: h.lessons?.name ?? 'General Practice',
         score: Math.round((h.correct_count / h.total_questions) * 100),
         completedAt: h.completed_at,
         xp: h.xp_earned
@@ -195,7 +195,7 @@ export async function getAtRiskStudents(teacherId: string) {
         if (avgScore < 0.5) {
             atRisk.push({
                 studentId,
-                name: (recent[0].profiles as any)?.full_name || 'Unknown',
+                name: recent[0]?.profiles?.full_name ?? 'Unknown',
                 recentAvg: Math.round(avgScore * 100),
                 lastActive: recent[0].created_at
             })

@@ -103,22 +103,62 @@ export default async function AdaptiveLearningPage() {
         )
     }
 
+    // 6. Bulk Check Prerequisites
+    // Step A: Get all prerequisites for these lessons
+    const allLessonIds = lessonsData?.map((l: any) => l.id) || []
+    
+    const { data: prereqRules } = await supabase
+        .from('lesson_prerequisites')
+        .select('lesson_id, prerequisite_lesson_id, required_mastery_threshold, lessons:prerequisite_lesson_id(name)')
+        .in('lesson_id', allLessonIds)
+
+    // Step B: Get current mastery for all needed prerequisite lessons
+    // (We might already have some from the main list, but prerequisites might be from previous standards/subjects not in current view, so safest to fetch)
+    const neededPrereqIds = Array.from(new Set(prereqRules?.map((r: any) => r.prerequisite_lesson_id) || []))
+    
+    const { data: prereqMastery } = await supabase
+        .from('student_mastery')
+        .select('lesson_id, current_mastery_score')
+        .eq('student_id', user.id)
+        .in('lesson_id', neededPrereqIds)
+
+    const masteryMap = new Map<number, number>()
+    prereqMastery?.forEach((m: any) => masteryMap.set(m.lesson_id, m.current_mastery_score))
+
     // Process Data
     const lessonsBySubject: Record<number, any[]> = {}
     subjects.forEach(s => lessonsBySubject[s.id] = [])
 
     lessonsData?.forEach((lesson: any) => {
-        // lesson.student_mastery is an array (relation), likely empty or 1 element due to unique constraint + RLS
+        // Mastery Score
         const masteryScore = lesson.student_mastery && lesson.student_mastery.length > 0
             ? lesson.student_mastery[0].current_mastery_score
             : 0
+
+        // Check Lock Status
+        const myPrereqs = prereqRules?.filter((r: any) => r.lesson_id === lesson.id) || []
+        const missingPrereqs: string[] = []
+        
+        myPrereqs.forEach((rule: any) => {
+            const rulesScore = rule.required_mastery_threshold || 70
+            const currentPrereqScore = masteryMap.get(rule.prerequisite_lesson_id) || 0
+            
+            if (currentPrereqScore < rulesScore) {
+                const prereqName = rule.lessons?.name || `Lesson ${rule.prerequisite_lesson_id}`
+                missingPrereqs.push(`${prereqName} (Needs ${rulesScore}%)`)
+            }
+        })
+        
+        const isLocked = missingPrereqs.length > 0
 
         const formattedLesson = {
             id: lesson.id,
             name: lesson.name,
             sequence: lesson.sequence,
             unit_name: lesson.unit_name,
-            mastery_score: masteryScore
+            mastery_score: masteryScore,
+            isLocked,
+            missingPrereqs
         }
 
         if (lessonsBySubject[lesson.subject_id]) {
