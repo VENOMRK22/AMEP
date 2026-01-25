@@ -7,6 +7,7 @@ import { Progress } from '@/components/ui/progress'
 import { ArrowLeft, Phone, Calendar, Star, Activity, BookOpen, MessageCircle } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { ParentCodeCard } from './parent-code-card'
 
 export const dynamic = 'force-dynamic'
 
@@ -132,6 +133,9 @@ export default async function StudentProfilePage({ params }: PageProps) {
                         </div>
                     </CardContent>
                 </Card>
+
+                {/* 4. Parent Connection Code */}
+                <ParentCodeCard studentId={student.id} initialCode={student.parent_code} />
 
                 {/* 4. Mastery Scores */}
                 <Card className="lg:col-span-3">

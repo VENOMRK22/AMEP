@@ -18,7 +18,7 @@ export default async function OnboardingPage() {
         .eq('id', user.id)
         .single()
 
-    if (profile?.is_onboarded) {
+    if (profile?.is_onboarded || profile?.role === 'parent') {
         redirect('/dashboard')
     }
 

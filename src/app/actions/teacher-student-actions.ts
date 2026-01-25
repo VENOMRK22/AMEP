@@ -28,6 +28,7 @@ export type StudentProfile = {
     standard: string
     division?: string
     parent_phone_number?: string
+    parent_code?: string
     classes: {
         id: string
         name: string
@@ -243,6 +244,7 @@ export async function getStudentProfile(studentId: string): Promise<StudentProfi
         roll_number: profile.roll_number || 'N/A',
         standard: profile.standard || '',
         parent_phone_number: profile.parent_phone_number,
+        parent_code: profile.parent_code,
         classes: studentClasses,
         stats: {
             attendance: `${attendance}%`,
@@ -254,4 +256,32 @@ export async function getStudentProfile(studentId: string): Promise<StudentProfi
             mastery
         }
     }
+}
+
+/**
+ * Generate a unique parent connection code for a specific student
+ */
+export async function generateStudentParentCode(studentId: string) {
+    const supabase = await createClient()
+
+    // 1. Generate a random 6-character code
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+    let newCode = ''
+    for (let i = 0; i < 6; i++) {
+        newCode += chars.charAt(Math.floor(Math.random() * chars.length))
+    }
+
+    // 2. Update the student profile
+    const { error } = await supabase
+        .from('profiles')
+        .update({ parent_code: newCode })
+        .eq('id', studentId)
+
+    if (error) {
+        console.error('Error generating parent code:', error)
+        return { success: false, error: 'Failed to generate code' }
+    }
+
+    revalidatePath(`/dashboard/students/${studentId}`)
+    return { success: true, code: newCode }
 }

@@ -65,17 +65,19 @@ export async function proxy(request: NextRequest) {
     // Check onboarding status
     const { data: profile } = await supabase
         .from('profiles')
-        .select('is_onboarded')
+        .select('is_onboarded, role')
         .eq('id', user.id)
         .single()
 
     const isOnboarded = profile?.is_onboarded
+    const isParent = profile?.role === 'parent'
 
-    if (!isOnboarded && !isOnboardingRoute) {
+    // Allow parents to bypass onboarding (since they go straight to dashboard)
+    if (!isOnboarded && !isOnboardingRoute && !isParent) {
         return NextResponse.redirect(new URL('/onboarding', request.url))
     }
 
-    if (isOnboarded && isOnboardingRoute) {
+    if ((isOnboarded || isParent) && isOnboardingRoute) {
         return NextResponse.redirect(new URL('/dashboard', request.url))
     }
 
