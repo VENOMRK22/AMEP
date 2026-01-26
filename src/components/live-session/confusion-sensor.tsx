@@ -279,7 +279,7 @@ export function ConfusionSensor({
                         delegate: "GPU"
                     },
                     outputFaceBlendshapes: true,
-                    outputFaceLandmarks: true,
+
                     runningMode: "VIDEO",
                     numFaces: 1
                 })

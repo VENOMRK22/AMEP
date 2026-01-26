@@ -20,7 +20,7 @@ export default async function DebugPage({ params }: { params: Promise<{ id: stri
 
     // 2. Find matching team
     const matchingMembership = memberships?.find((tm: any) =>
-        tm.project_teams && tm.project_teams.project_id === projectId
+        tm.project_teams && (Array.isArray(tm.project_teams) ? tm.project_teams[0]?.project_id : (tm.project_teams as any)?.project_id) === projectId
     )
 
     let teamMembers = null
@@ -28,7 +28,7 @@ export default async function DebugPage({ params }: { params: Promise<{ id: stri
 
     // 3. If found, try to fetch members
     if (matchingMembership) {
-        const teamId = matchingMembership.project_teams.id
+        const teamId = Array.isArray(matchingMembership.project_teams) ? matchingMembership.project_teams[0]?.id : (matchingMembership.project_teams as any)?.id
 
         const result = await supabase
             .from('team_members')
@@ -87,7 +87,7 @@ export default async function DebugPage({ params }: { params: Promise<{ id: stri
                 <CardHeader><CardTitle>2. Target Team Members</CardTitle></CardHeader>
                 <CardContent>
                     <p className="mb-2 text-sm text-gray-500">
-                        {matchingMembership ? `Querying team_members for team ${matchingMembership.project_teams.id}` : 'No matching team found for this project'}
+                        {matchingMembership ? `Querying team_members for team ${Array.isArray(matchingMembership.project_teams) ? matchingMembership.project_teams[0]?.id : (matchingMembership.project_teams as any)?.id}` : 'No matching team found for this project'}
                     </p>
                     <pre className="bg-slate-900 text-green-400 p-4 rounded text-xs overflow-auto">
                         {JSON.stringify({ data: teamMembers, error: teamMembersError }, null, 2)}

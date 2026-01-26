@@ -72,7 +72,7 @@ export default async function LiveSessionsPage() {
               <div>
                 <h2 className="text-xl font-bold">Session In Progress</h2>
                 <p className="text-white/80">
-                  {activeSession.subject} • {activeSession.class.name} ({activeSession.class.standard})
+                  {(activeSession.class as any)?.[0]?.name} • {(activeSession.class as any)?.[0]?.standard}
                 </p>
                 <p className="text-white/60 text-sm mt-1">
                   Code: <span className="font-mono font-bold">{activeSession.session_code}</span>

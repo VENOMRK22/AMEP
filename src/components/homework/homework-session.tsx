@@ -69,8 +69,8 @@ export function HomeworkSession({ homework, questions }: HomeworkSessionProps) {
         startTransition(async () => {
             const result = await submitHomeworkAnswer(currentQuestion.id, selectedOption, timeTaken)
 
-            if (result.status === 'OK') {
-                setLastResult({ isCorrect: result.isCorrect, explanation: result.explanation })
+            if (result.status === 'OK' && result.progress) {
+                setLastResult({ isCorrect: result.isCorrect ?? false, explanation: result.explanation })
                 setShowFeedback(true)
                 setAnsweredCount(result.progress.answered)
                 setCorrectCount(result.progress.correct)

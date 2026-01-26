@@ -103,7 +103,7 @@ export default async function DashboardPage() {
                     const pending = 2 + (mockHash % 3)
 
                     // E. Attendance History (Mock)
-                    const history = Array.from({ length: 5 }).map((_, i) => {
+                    const history = Array.from({ length: 2 }).map((_, i) => {
                         const d = new Date()
                         d.setDate(d.getDate() - i)
                         return {
@@ -377,7 +377,7 @@ function ParentDashboard({ profile, students }: { profile: any, students: any[] 
                         If you haven't linked your child yet, enter their "Parent Connection Code" below.
                         <br /><span className="text-xs opacity-75">(Found in their Student Profile)</span>
                     </p>
-                    <form action={linkStudent} className="flex gap-4 max-w-md">
+                    <form action={linkStudent as any} className="flex gap-4 max-w-md">
                         <input
                             name="code"
                             type="text"
